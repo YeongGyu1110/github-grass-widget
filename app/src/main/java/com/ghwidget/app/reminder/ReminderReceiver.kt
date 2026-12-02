@@ -7,6 +7,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
+import com.ghwidget.app.R
 import com.ghwidget.app.data.DiagLog
 import com.ghwidget.app.data.Store
 import java.time.LocalDate
@@ -29,7 +30,7 @@ class ReminderReceiver : BroadcastReceiver() {
             Reminders.ACTION_MUTE_TODAY -> {
                 Store(context).reminderMutedDate = LocalDate.now().toString()
                 Reminders.clearNotification(context)
-                DiagLog.log(context, "잔디 알림: '오늘은 그만' 누름")
+                DiagLog.log(context, DiagLog.Kind.REMINDER, R.string.log_reminder_stop_tapped)
                 Reminders.schedule(context)
             }
             Intent.ACTION_BOOT_COMPLETED,

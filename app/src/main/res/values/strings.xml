@@ -3,7 +3,7 @@
   기본(영어) 문구. 한국어는 values-ko/strings.xml.
   GitHub 화면·문서에서 쓰는 표현을 따른다: contributions, "contributions in the last year", Less/More,
   Sign in / Sign out, OAuth app, device flow, Authorized OAuth Apps, rate limit 등.
-  진단 기록에 남는 내용(DiagLog.log)은 개발용 기록이라 번역하지 않는다.
+  진단 기록에 남는 내용(DiagLog.log)도 log_* 문구로 앱 언어에 맞춰 남긴다.
 -->
 <resources>
     <string name="app_name">GitHub Contributions</string>
@@ -157,7 +157,7 @@
     <string name="sign_out_confirm_title">Sign out?</string>
     <string name="sign_out_confirm_body">The token and contribution data stored on this device will be deleted, and the widget will show a sign-in prompt.</string>
 
-    <!-- 진단 기록 화면 (기록 내용 자체는 번역하지 않음) -->
+    <!-- 진단 기록 화면 -->
     <string name="back">Back</string>
     <string name="diag_summary_filtered">Showing %1$d of %2$d · Newest first</string>
     <plurals name="diag_summary">
@@ -180,6 +180,56 @@
     <string name="diag_kind_reminder">Reminder</string>
     <string name="diag_kind_app">App</string>
     <string name="diag_clip_label">Diagnostics</string>
+
+    <!-- 진단 기록 내용 (DiagLog). 기록하는 순간의 앱 언어로 남는다 -->
+    <string name="log_app_opened">App screen opened</string>
+    <string name="log_app_recreated">App screen recreated (theme or other setting changed)</string>
+    <string name="log_app_theme_changed">App theme changed: %1$s → %2$s</string>
+    <string name="log_app_language_changed">App language changed: %1$s → %2$s</string>
+    <string name="log_refresh_requested">Refresh requested: %1$s</string>
+    <string name="log_sync_reused">Sync skipped: %1$s (using the result of the sync that just finished)</string>
+    <string name="log_sync_started">Sync started: %1$s (attempt %2$d, network: %3$s)</string>
+    <string name="log_sync_ok_changed">Sync succeeded (graph changed → widget redrawn)</string>
+    <string name="log_sync_ok_unchanged">Sync succeeded (no changes)</string>
+    <string name="log_sync_failed">Sync failed: %1$s [%2$s: %3$s] → %4$s</string>
+    <string name="log_sync_retry_later">retrying shortly</string>
+    <string name="log_sync_no_retry">not retrying</string>
+    <string name="log_network_error_retry">Network error %1$s → trying once more in 3 seconds (network: %2$s)</string>
+    <string name="log_reason_app_refresh">refresh in app</string>
+    <string name="log_reason_signed_in">just signed in</string>
+    <string name="log_reason_widget_tap">widget graph tapped</string>
+    <string name="log_reason_widget_stale">widget update (data out of date)</string>
+    <string name="log_reason_periodic">periodic refresh</string>
+    <string name="log_reason_reminder_check">reminder check</string>
+    <string name="log_net_none">no network/blocked</string>
+    <string name="log_net_no_info">no network info</string>
+    <string name="log_net_cellular">mobile data</string>
+    <string name="log_net_other">other</string>
+    <string name="log_net_unvalidated">%1$s (internet not validated)</string>
+    <string name="log_net_unknown">couldn\'t check</string>
+    <string name="log_signed_in">Signed in (token expires: %1$s, refresh token: %2$s)</string>
+    <string name="log_signed_out_by_user">Signed out by user</string>
+    <string name="log_auto_signed_out">Signed out automatically: %1$s</string>
+    <string name="log_got_401">GitHub responded 401 → refreshing token and retrying</string>
+    <string name="log_token_refreshing">Refreshing token (%1$s)</string>
+    <string name="log_token_refreshed">Token refreshed → next expiry %1$s</string>
+    <string name="log_token_refresh_failed">Token refresh failed: %1$s</string>
+    <string name="log_refresh_reason_401">401 response</string>
+    <string name="log_refresh_reason_expired">expired: %1$s</string>
+    <string name="log_refresh_reason_expiring">expires %1$s, soon</string>
+    <string name="log_none">none</string>
+    <string name="log_present">yes</string>
+    <string name="log_reminder_on">Contribution reminder turned on</string>
+    <string name="log_reminder_off">Contribution reminder turned off</string>
+    <string name="log_reminder_scheduled">Reminder scheduled: %1$s</string>
+    <string name="log_reminder_scheduled_skip_today">Reminder scheduled: %1$s (skipping today)</string>
+    <string name="log_reminder_cancelled">Reminder schedule cancelled</string>
+    <string name="log_reminder_stop_tapped">Reminder: \"Stop for today\" tapped</string>
+    <string name="log_reminder_check_muted">Reminder check: stopped for today → skipped</string>
+    <string name="log_reminder_check_not_due">Reminder check: outside reminder hours (%1$s) → skipped</string>
+    <string name="log_reminder_check_contributed">Reminder check: contributions today: %1$d → no reminder</string>
+    <string name="log_reminder_check_notify">Reminder check: contributions today: 0 → reminding (%1$d/%2$d)</string>
+    <string name="log_reminder_no_permission">Couldn\'t send reminder: notification permission is off</string>
 
     <!-- 잔디 알림 설정 -->
     <string name="reminder_title">Contribution reminder</string>

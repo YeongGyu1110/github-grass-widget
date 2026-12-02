@@ -117,7 +117,11 @@ object Reminders {
         }
         if (store.reminderNextAt != at) {
             store.reminderNextAt = at
-            DiagLog.log(ctx, "잔디 알림 예약: ${describe(ctx, next, today)}${if (skipToday) " (오늘은 건너뜀)" else ""}")
+            DiagLog.log(
+                ctx, DiagLog.Kind.REMINDER,
+                if (skipToday) R.string.log_reminder_scheduled_skip_today else R.string.log_reminder_scheduled,
+                describe(ctx, next, today),
+            )
         }
     }
 
@@ -127,7 +131,7 @@ object Reminders {
         val store = Store(ctx)
         if (store.reminderNextAt != 0L) {
             store.reminderNextAt = 0L
-            DiagLog.log(ctx, "잔디 알림 예약 취소")
+            DiagLog.log(ctx, DiagLog.Kind.REMINDER, R.string.log_reminder_cancelled)
         }
     }
 
@@ -159,7 +163,7 @@ object Reminders {
     fun notify(context: Context, index: Int, total: Int, streak: Int, now: LocalDateTime = LocalDateTime.now()) {
         val ctx = context.applicationContext
         if (!canNotify(ctx)) {
-            DiagLog.log(ctx, "잔디 알림을 보내지 못함: 알림 권한이 꺼져 있음")
+            DiagLog.error(ctx, DiagLog.Kind.REMINDER, R.string.log_reminder_no_permission)
             return
         }
         val minutesLeft = Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).toMinutes().coerceAtLeast(1)

@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit
 class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val reason = inputData.getString(Refresh.KEY_REASON) ?: "주기 갱신"
+        val reason = inputData.getString(Refresh.KEY_REASON) ?: applicationContext.getString(R.string.log_reason_periodic)
         val canRetry = runAttemptCount < 2
         val outcome = Sync.run(applicationContext, reason, runAttemptCount, willRetry = canRetry)
         // 같은 요청이 새로 들어와 이 작업이 교체됐으면 결과는 새 작업이 알린다 (Toast 가 두 번 뜨지 않게)
@@ -60,12 +60,12 @@ object Refresh {
         .build()
 
     /**
-     * 지금 바로 동기화. reason 은 진단 기록에 남는다.
+     * 지금 바로 동기화. reason 은 진단 기록에 그대로 남으므로 앱 언어 문구(R.string.log_reason_*)로 준다.
      * 급한(expedited) 작업으로 요청해서, 위젯을 눌렀을 때처럼 앱이 백그라운드여도 네트워크를 쓸 수 있게 한다.
      * showResult: 끝나면 결과를 Toast 로 알린다 (위젯 그래프를 눌렀을 때. 재시도하면 시도마다 알림)
      */
     fun now(context: Context, reason: String, showResult: Boolean = false) {
-        DiagLog.log(context, "새로고침 요청: $reason")
+        DiagLog.log(context, DiagLog.Kind.SYNC, R.string.log_refresh_requested, reason)
         val req = OneTimeWorkRequestBuilder<RefreshWorker>()
             .setConstraints(network)
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)

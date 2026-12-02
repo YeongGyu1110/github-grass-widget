@@ -44,26 +44,29 @@ object TokenManager {
         val refreshToken = store.refreshToken
             ?: return if (force) Result.NeedLogin(context.getString(R.string.error_token_rejected)) else Result.Ok(token)
 
-        DiagLog.log(context, "토큰 갱신 시도 (${refreshReason(force, expiresAt, now)})")
+        DiagLog.log(context, DiagLog.Kind.AUTH, R.string.log_token_refreshing, refreshReason(context, force, expiresAt, now))
         return when (val r = GitHubAuth.refresh(refreshToken)) {
             is GitHubAuth.Refresh.Refreshed -> {
                 store.saveTokens(r.tokens)
-                DiagLog.log(context, "토큰 갱신 성공 → 다음 만료 ${r.tokens.accessExpiresAt?.let(::time) ?: "없음"}")
+                DiagLog.log(
+                    context, DiagLog.Kind.AUTH, R.string.log_token_refreshed,
+                    r.tokens.accessExpiresAt?.let(::time) ?: context.getString(R.string.log_none),
+                )
                 Result.Ok(r.tokens.accessToken)
             }
             is GitHubAuth.Refresh.Invalid -> {
                 val message = GitHubAuth.errorMessage(context, r.error, r.description)
-                DiagLog.log(context, "토큰 갱신 실패: $message")
+                DiagLog.error(context, DiagLog.Kind.AUTH, R.string.log_token_refresh_failed, message)
                 Result.NeedLogin(message)
             }
         }
     }
 
     /** 갱신 이유 (기록용). 동기화 간격 때문에 만료 시각이 이미 지난 뒤에 갱신하는 경우가 많다 */
-    internal fun refreshReason(force: Boolean, expiresAt: Long, now: Long): String = when {
-        force -> "401 응답"
-        now >= expiresAt -> "만료됨: ${time(expiresAt)}"
-        else -> "만료 ${time(expiresAt)} 임박"
+    internal fun refreshReason(context: Context, force: Boolean, expiresAt: Long, now: Long): String = when {
+        force -> context.getString(R.string.log_refresh_reason_401)
+        now >= expiresAt -> context.getString(R.string.log_refresh_reason_expired, time(expiresAt))
+        else -> context.getString(R.string.log_refresh_reason_expiring, time(expiresAt))
     }
 
     fun time(epochMs: Long): String = SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(epochMs))

@@ -6,7 +6,9 @@ import androidx.core.content.edit
 import com.ghwidget.app.R
 import java.io.File
 
-enum class ThemeMode { SYSTEM, LIGHT, DARK }
+enum class ThemeMode(@StringRes val label: Int) {
+    SYSTEM(R.string.theme_system), LIGHT(R.string.theme_light), DARK(R.string.theme_dark)
+}
 
 enum class PaletteId(@StringRes val label: Int) {
     GREEN(R.string.palette_green), BLUE(R.string.palette_blue), PURPLE(R.string.palette_purple), ORANGE(R.string.palette_orange)

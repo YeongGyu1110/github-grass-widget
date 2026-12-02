@@ -48,7 +48,7 @@ object Sync {
      * 한 번에 하나만 실행한다 (exclusive).
      */
     fun run(context: Context, reason: String, attempt: Int = 0, willRetry: Boolean = false): Outcome =
-        exclusive(onReuse = { DiagLog.log(context, "동기화 건너뜀: $reason (방금 끝난 동기화 결과 사용)") }) {
+        exclusive(onReuse = { DiagLog.log(context, DiagLog.Kind.SYNC, R.string.log_sync_reused, reason) }) {
             runOnce(context, reason, attempt, willRetry)
         }
 
@@ -83,7 +83,7 @@ object Sync {
             WidgetUpdater.updateAll(ctx)
             return Outcome.NotSignedIn
         }
-        DiagLog.log(ctx, "동기화 시작: $reason (시도 ${attempt + 1}, 네트워크: ${DiagLog.network(ctx)})")
+        DiagLog.log(ctx, DiagLog.Kind.SYNC, R.string.log_sync_started, reason, attempt + 1, DiagLog.network(ctx))
 
         store.lastAttemptAt = System.currentTimeMillis()
         val cached = store.cachedData()
@@ -101,7 +101,7 @@ object Sync {
             if (changed) WidgetUpdater.updateAll(ctx)
             // 오늘 기여가 생겼으면 떠 있는 잔디 알림을 지운다
             if (Reminders.todayCount(data) > 0) Reminders.clearNotification(ctx)
-            DiagLog.log(ctx, "동기화 성공 (${if (changed) "그래프 바뀜 → 위젯 다시 그림" else "변화 없음"})")
+            DiagLog.log(ctx, DiagLog.Kind.SYNC, if (changed) R.string.log_sync_ok_changed else R.string.log_sync_ok_unchanged)
             Outcome.Success(changed)
         } catch (e: GitHubClient.FetchException) {
             failure(ctx, store, cached == null, e, e.retryable, willRetry)
@@ -123,7 +123,7 @@ object Sync {
             fetchRetryingNetwork(ctx, token)
         } catch (e: GitHubClient.FetchException) {
             if (!e.unauthorized) throw e
-            DiagLog.log(ctx, "GitHub 가 401 응답 → 토큰 갱신 후 다시 시도")
+            DiagLog.error(ctx, DiagLog.Kind.AUTH, R.string.log_got_401)
             when (val t = TokenManager.token(ctx, store, rejected = token)) {
                 is TokenManager.Result.NeedLogin -> signOut(ctx, store, t.reason)
                 is TokenManager.Result.Ok -> try {
@@ -140,13 +140,13 @@ object Sync {
         GitHubClient.fetchViewer(token)
     } catch (e: IOException) {
         if (e is GitHubClient.FetchException || !isNetworkError(e)) throw e
-        DiagLog.log(ctx, "네트워크 오류 ${e.javaClass.simpleName} → 3초 뒤 한 번 더 (네트워크: ${DiagLog.network(ctx)})")
+        DiagLog.error(ctx, DiagLog.Kind.SYNC, R.string.log_network_error_retry, e.javaClass.simpleName, DiagLog.network(ctx))
         Thread.sleep(3_000)
         GitHubClient.fetchViewer(token)
     }
 
     private fun signOut(ctx: Context, store: Store, reason: String): Nothing? {
-        DiagLog.log(ctx, "자동 로그아웃: $reason")
+        DiagLog.error(ctx, DiagLog.Kind.AUTH, R.string.log_auto_signed_out, reason)
         store.signOut(notice = reason)
         Reminders.cancel(ctx)
         WidgetUpdater.updateAll(ctx)
@@ -157,9 +157,10 @@ object Sync {
         ctx: Context, store: Store, noCache: Boolean, e: Exception, retryable: Boolean, willRetry: Boolean,
     ): Outcome {
         val message = friendlyError(ctx, e)
-        DiagLog.log(
-            ctx,
-            "동기화 실패: $message [${e.javaClass.simpleName}: ${e.message}] → ${if (retryable && willRetry) "잠시 뒤 재시도" else "재시도 안 함"}",
+        DiagLog.error(
+            ctx, DiagLog.Kind.SYNC, R.string.log_sync_failed,
+            message, e.javaClass.simpleName, e.message,
+            ctx.getString(if (retryable && willRetry) R.string.log_sync_retry_later else R.string.log_sync_no_retry),
         )
         store.lastError = message
         // 캐시가 있으면 위젯은 이전 그래프를 그대로 보여주므로 다시 그릴 필요 없음

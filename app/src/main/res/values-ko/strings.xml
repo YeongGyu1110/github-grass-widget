@@ -167,6 +167,56 @@
     <string name="diag_kind_app">앱</string>
     <string name="diag_clip_label">GitHub 잔디 진단 기록</string>
 
+    <!-- 진단 기록 내용 (DiagLog) -->
+    <string name="log_app_opened">앱 화면 열림</string>
+    <string name="log_app_recreated">앱 화면 다시 만들어짐 (테마 등 설정 변경)</string>
+    <string name="log_app_theme_changed">앱 테마 변경: %1$s → %2$s</string>
+    <string name="log_app_language_changed">앱 언어 변경: %1$s → %2$s</string>
+    <string name="log_refresh_requested">새로고침 요청: %1$s</string>
+    <string name="log_sync_reused">동기화 건너뜀: %1$s (방금 끝난 동기화 결과 사용)</string>
+    <string name="log_sync_started">동기화 시작: %1$s (시도 %2$d, 네트워크: %3$s)</string>
+    <string name="log_sync_ok_changed">동기화 성공 (그래프 바뀜 → 위젯 다시 그림)</string>
+    <string name="log_sync_ok_unchanged">동기화 성공 (변화 없음)</string>
+    <string name="log_sync_failed">동기화 실패: %1$s [%2$s: %3$s] → %4$s</string>
+    <string name="log_sync_retry_later">잠시 뒤 재시도</string>
+    <string name="log_sync_no_retry">재시도 안 함</string>
+    <string name="log_network_error_retry">네트워크 오류 %1$s → 3초 뒤 한 번 더 (네트워크: %2$s)</string>
+    <string name="log_reason_app_refresh">앱에서 새로고침</string>
+    <string name="log_reason_signed_in">로그인 직후</string>
+    <string name="log_reason_widget_tap">위젯 그래프 누름</string>
+    <string name="log_reason_widget_stale">위젯 갱신 요청(데이터 오래됨)</string>
+    <string name="log_reason_periodic">주기 갱신</string>
+    <string name="log_reason_reminder_check">잔디 알림 확인</string>
+    <string name="log_net_none">네트워크 없음/차단됨</string>
+    <string name="log_net_no_info">네트워크 정보 없음</string>
+    <string name="log_net_cellular">모바일 데이터</string>
+    <string name="log_net_other">기타</string>
+    <string name="log_net_unvalidated">%1$s (인터넷 확인 안 됨)</string>
+    <string name="log_net_unknown">확인 실패</string>
+    <string name="log_signed_in">로그인 완료 (토큰 만료: %1$s, 갱신 토큰: %2$s)</string>
+    <string name="log_signed_out_by_user">사용자가 직접 로그아웃</string>
+    <string name="log_auto_signed_out">자동 로그아웃: %1$s</string>
+    <string name="log_got_401">GitHub 가 401 응답 → 토큰 갱신 후 다시 시도</string>
+    <string name="log_token_refreshing">토큰 갱신 시도 (%1$s)</string>
+    <string name="log_token_refreshed">토큰 갱신 성공 → 다음 만료 %1$s</string>
+    <string name="log_token_refresh_failed">토큰 갱신 실패: %1$s</string>
+    <string name="log_refresh_reason_401">401 응답</string>
+    <string name="log_refresh_reason_expired">만료됨: %1$s</string>
+    <string name="log_refresh_reason_expiring">만료 %1$s 임박</string>
+    <string name="log_none">없음</string>
+    <string name="log_present">있음</string>
+    <string name="log_reminder_on">잔디 알림 켬</string>
+    <string name="log_reminder_off">잔디 알림 끔</string>
+    <string name="log_reminder_scheduled">잔디 알림 예약: %1$s</string>
+    <string name="log_reminder_scheduled_skip_today">잔디 알림 예약: %1$s (오늘은 건너뜀)</string>
+    <string name="log_reminder_cancelled">잔디 알림 예약 취소</string>
+    <string name="log_reminder_stop_tapped">잔디 알림: \'오늘은 그만\' 누름</string>
+    <string name="log_reminder_check_muted">잔디 알림 확인: 오늘은 그만 → 건너뜀</string>
+    <string name="log_reminder_check_not_due">잔디 알림 확인: 알림 시간대가 아님 (%1$s) → 건너뜀</string>
+    <string name="log_reminder_check_contributed">잔디 알림 확인: 오늘 기여 %1$d건 → 알림 안 함</string>
+    <string name="log_reminder_check_notify">잔디 알림 확인: 오늘 기여 0건 → 알림 (%1$d/%2$d)</string>
+    <string name="log_reminder_no_permission">잔디 알림을 보내지 못함: 알림 권한이 꺼져 있음</string>
+
     <!-- 잔디 알림 설정 -->
     <string name="reminder_title">잔디 알림</string>
     <string name="reminder_footer">GitHub에서 오늘 기여가 0건일 때만 알려요. 커밋이 확인되면 그날 남은 알림은 보내지 않고, 알림의 \'오늘은 그만\'으로 멈출 수도 있어요.</string>

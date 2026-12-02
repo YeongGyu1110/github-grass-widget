@@ -21,7 +21,7 @@ class ContributionWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_REFRESH) {
             Toast.makeText(context, R.string.widget_refreshing_toast, Toast.LENGTH_SHORT).show()
-            Refresh.now(context, "위젯 그래프 누름", showResult = true)
+            Refresh.now(context, context.getString(R.string.log_reason_widget_tap), showResult = true)
             return
         }
         if (intent.action == Intent.ACTION_LOCALE_CHANGED) {
@@ -42,7 +42,7 @@ class ContributionWidgetProvider : AppWidgetProvider() {
         val data = store.cachedData()
         val now = System.currentTimeMillis()
         val stale = data == null || now - data.fetchedAt > STALE_MS
-        if (stale && now - store.lastAttemptAt > AUTO_RETRY_MS) Refresh.now(context, "위젯 갱신 요청(데이터 오래됨)")
+        if (stale && now - store.lastAttemptAt > AUTO_RETRY_MS) Refresh.now(context, context.getString(R.string.log_reason_widget_stale))
     }
 
     override fun onAppWidgetOptionsChanged(

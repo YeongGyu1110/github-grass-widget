@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        DiagLog.log(this, if (savedInstanceState == null) "앱 화면 열림" else "앱 화면 다시 만들어짐 (테마 등 설정 변경)")
+        DiagLog.log(this, DiagLog.Kind.APP, if (savedInstanceState == null) R.string.log_app_opened else R.string.log_app_recreated)
         // 이 앱의 언어를 바꾸고 돌아온 경우 위젯 문구도 맞춘다
         WidgetUpdater.updateIfLocaleChanged(this)
         setContent { MainRoute(this) }
@@ -149,7 +149,9 @@ private fun MainRoute(activity: ComponentActivity) {
         val old = settings
         settings = new
         store.save(new)
-        if (new.appTheme != old.appTheme) DiagLog.log(ctx, "앱 테마 변경: ${old.appTheme} → ${new.appTheme}")
+        if (new.appTheme != old.appTheme) {
+            DiagLog.log(ctx, DiagLog.Kind.APP, R.string.log_app_theme_changed, ctx.getString(old.appTheme.label), ctx.getString(new.appTheme.label))
+        }
         // 앱 테마·새로고침 간격·잔디 알림 설정만 바뀐 경우에는 위젯을 다시 그리지 않는다
         val widgetPart = new.copy(
             appTheme = old.appTheme, refreshHours = old.refreshHours, reminderEnabled = old.reminderEnabled,
@@ -160,7 +162,9 @@ private fun MainRoute(activity: ComponentActivity) {
         if (new.reminderEnabled != old.reminderEnabled || new.reminderStartHour != old.reminderStartHour ||
             new.reminderIntervalMin != old.reminderIntervalMin
         ) {
-            if (new.reminderEnabled != old.reminderEnabled) DiagLog.log(ctx, "잔디 알림 ${if (new.reminderEnabled) "켬" else "끔"}")
+            if (new.reminderEnabled != old.reminderEnabled) {
+                DiagLog.log(ctx, DiagLog.Kind.REMINDER, if (new.reminderEnabled) R.string.log_reminder_on else R.string.log_reminder_off)
+            }
             Reminders.schedule(ctx)
             reminderNextAt = store.reminderNextAt
         }
@@ -196,7 +200,7 @@ private fun MainRoute(activity: ComponentActivity) {
         onOpenGitHub = { pending?.let { openGitHubWithCode(ctx, it) } },
         onCancelLogin = ::cancelLogin,
         onSignOut = {
-            DiagLog.log(ctx, "사용자가 직접 로그아웃")
+            DiagLog.log(ctx, DiagLog.Kind.AUTH, R.string.log_signed_out_by_user)
             WorkManager.getInstance(ctx).cancelUniqueWork(Refresh.NOW)
             store.signOut()
             Reminders.cancel(ctx)
@@ -209,7 +213,7 @@ private fun MainRoute(activity: ComponentActivity) {
             avatar = null
             WidgetUpdater.updateAll(ctx)
         },
-        onRefresh = { Refresh.now(ctx, "앱에서 새로고침") },
+        onRefresh = { Refresh.now(ctx, ctx.getString(R.string.log_reason_app_refresh)) },
         onPinWidget = {
             widgetManager.requestPinAppWidget(ComponentName(ctx, ContributionWidgetProvider::class.java), null, null)
         },
@@ -242,7 +246,8 @@ private fun MainRoute(activity: ComponentActivity) {
         },
         onLanguageChange = { tag ->
             if (tag != appLanguage) {
-                DiagLog.log(ctx, "앱 언어 변경: ${appLanguage.ifEmpty { "시스템" }} → ${tag.ifEmpty { "시스템" }}")
+                val system = ctx.getString(R.string.language_system)
+                DiagLog.log(ctx, DiagLog.Kind.APP, R.string.log_app_language_changed, appLanguage.ifEmpty { system }, tag.ifEmpty { system })
                 setAppLanguage(ctx, tag)
             }
         },
@@ -269,9 +274,9 @@ private fun MainRoute(activity: ComponentActivity) {
                 is GitHubAuth.Poll.Success -> {
                     store.signIn(result.tokens)
                     DiagLog.log(
-                        ctx,
-                        "로그인 완료 (토큰 만료: ${result.tokens.accessExpiresAt?.let(TokenManager::time) ?: "없음"}, " +
-                            "갱신 토큰: ${if (result.tokens.refreshToken != null) "있음" else "없음"})",
+                        ctx, DiagLog.Kind.AUTH, R.string.log_signed_in,
+                        result.tokens.accessExpiresAt?.let(TokenManager::time) ?: ctx.getString(R.string.log_none),
+                        ctx.getString(if (result.tokens.refreshToken != null) R.string.log_present else R.string.log_none),
                     )
                     signOutNotice = null
                     pending = null
@@ -284,7 +289,7 @@ private fun MainRoute(activity: ComponentActivity) {
                     Refresh.ensurePeriodic(ctx)
                     Reminders.schedule(ctx)
                     reminderNextAt = store.reminderNextAt
-                    Refresh.now(ctx, "로그인 직후")
+                    Refresh.now(ctx, ctx.getString(R.string.log_reason_signed_in))
                     break
                 }
                 is GitHubAuth.Poll.Failed -> {

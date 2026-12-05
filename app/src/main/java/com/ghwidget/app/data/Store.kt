@@ -12,7 +12,11 @@ enum class PaletteId(@StringRes val label: Int) {
     GREEN(R.string.palette_green), BLUE(R.string.palette_blue), PURPLE(R.string.palette_purple), ORANGE(R.string.palette_orange)
 }
 
-/** 위젯 모양·동작 설정 */
+/**
+ * 위젯 모양과 앱 설정.
+ * 앱 화면의 잔디 그래프·차트는 위젯 색상(palette)을 함께 쓴다.
+ * 자동 새로고침 간격은 고르지 않고 Refresh.PERIODIC_HOURS 로 고정
+ */
 data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val palette: PaletteId = PaletteId.GREEN,
@@ -20,21 +24,15 @@ data class Settings(
     val bgOpacity: Int = 100,
     val showHeader: Boolean = true,
     val showMonths: Boolean = true,
-    val refreshHours: Int = 3,
     /** 이 앱 화면의 테마 (위젯 테마와 별개) */
     val appTheme: ThemeMode = ThemeMode.SYSTEM,
-    /** 대시보드(잔디 그래프·차트) 색상. null 이면 위젯 색상(palette)을 따른다 */
-    val dashboardPalette: PaletteId? = null,
     /** 늦은 시간까지 오늘 기여가 없으면 알림 */
     val reminderEnabled: Boolean = false,
     /** 첫 알림 시각 (시) */
     val reminderStartHour: Int = 21,
     /** 알림 간격 (분): 30 또는 60 */
     val reminderIntervalMin: Int = 60,
-) {
-    /** 대시보드에 실제로 쓰는 색상 */
-    val dashboardColors: PaletteId get() = dashboardPalette ?: palette
-}
+)
 
 /** 설정·로그인 정보(SharedPreferences) + 마지막으로 받아온 데이터 캐시(파일) */
 class Store(context: Context) {
@@ -47,6 +45,10 @@ class Store(context: Context) {
         if (prefs.contains("username") || prefs.contains("token") || prefs.contains("etag")) {
             prefs.edit { remove("username"); remove("token"); remove("etag"); remove("etagUser") }
         }
+        // 1.9.0 까지 있던 설정 (새로고침 간격, 대시보드 색상)
+        if (prefs.contains("refreshHours") || prefs.contains("dashboardPalette")) {
+            prefs.edit { remove("refreshHours"); remove("dashboardPalette") }
+        }
     }
 
     fun settings(): Settings = Settings(
@@ -55,9 +57,7 @@ class Store(context: Context) {
         bgOpacity = prefs.getInt("bgOpacity", 100),
         showHeader = prefs.getBoolean("showHeader", true),
         showMonths = prefs.getBoolean("showMonths", true),
-        refreshHours = prefs.getInt("refreshHours", 3),
         appTheme = enumOr(prefs.getString("appTheme", null), ThemeMode.SYSTEM),
-        dashboardPalette = prefs.getString("dashboardPalette", null)?.let { name -> PaletteId.entries.find { it.name == name } },
         reminderEnabled = prefs.getBoolean("reminderEnabled", false),
         reminderStartHour = prefs.getInt("reminderStartHour", 21),
         reminderIntervalMin = prefs.getInt("reminderIntervalMin", 60),
@@ -69,9 +69,7 @@ class Store(context: Context) {
         putInt("bgOpacity", s.bgOpacity)
         putBoolean("showHeader", s.showHeader)
         putBoolean("showMonths", s.showMonths)
-        putInt("refreshHours", s.refreshHours)
         putString("appTheme", s.appTheme.name)
-        putString("dashboardPalette", s.dashboardPalette?.name)
         putBoolean("reminderEnabled", s.reminderEnabled)
         putInt("reminderStartHour", s.reminderStartHour)
         putInt("reminderIntervalMin", s.reminderIntervalMin)

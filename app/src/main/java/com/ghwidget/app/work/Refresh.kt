@@ -19,7 +19,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.ghwidget.app.data.DiagLog
-import com.ghwidget.app.data.Store
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -43,6 +42,8 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 object Refresh {
     const val NOW = "refresh_now"
     const val KEY_REASON = "reason"
+    /** 자동 새로고침 간격. 오늘 기여는 잔디 알림이 따로 확인하고, 위젯을 눌러 열면 바로 받으므로 이 정도면 충분하다 */
+    const val PERIODIC_HOURS = 3L
     private const val PERIODIC = "refresh_periodic"
     private const val CHANNEL = "sync"
 
@@ -70,9 +71,8 @@ object Refresh {
      * 간격·조건만 바꾼다 (앱 업데이트로 조건이 바뀌어도 반영됨)
      */
     fun ensurePeriodic(context: Context) {
-        val hours = Store(context).settings().refreshHours.coerceAtLeast(1).toLong()
-        val req = PeriodicWorkRequestBuilder<RefreshWorker>(hours, TimeUnit.HOURS)
-            // 자동 갱신은 배터리가 부족할 때 건너뛴다 (그래프를 직접 누르는 새로고침은 항상 실행)
+        val req = PeriodicWorkRequestBuilder<RefreshWorker>(PERIODIC_HOURS, TimeUnit.HOURS)
+            // 자동 갱신은 배터리가 부족할 때 건너뛴다 (직접 요청한 새로고침은 항상 실행)
             .setConstraints(
                 Constraints.Builder()
                     .setRequiredNetworkType(NetworkType.CONNECTED)

@@ -112,46 +112,21 @@
     <!-- 언어 (앱 안에서 바꾸기, Android 13+) -->
     <string name="language_title">Language</string>
     <string name="language_system">System</string>
-    <string name="language_footer">System follows your phone\'s language.</string>
     <!-- 언어 이름은 그 언어로 표기 -->
     <string name="lang_english" translatable="false">English</string>
     <string name="lang_korean" translatable="false">한국어</string>
 
     <!-- 설정 첫 화면 (항목 요약) -->
-    <string name="settings_group_app">App</string>
-    <string name="appearance_language_title">Appearance &amp; language</string>
-    <string name="appearance_summary">%1$s theme · %2$s</string>
-    <string name="appearance_summary_color">%1$s theme · %2$s · %3$s</string>
-    <string name="summary_off">Off</string>
-    <string name="reminder_summary_30">From %1$s, every 30 min</string>
-    <string name="reminder_summary_60">From %1$s, every hour</string>
-    <string name="sync_summary">Every %1$dh · %2$s</string>
-    <string name="sync_summary_interval">Every %1$dh</string>
 
     <!-- 설정 -->
     <string name="settings_title">Settings</string>
-    <string name="connected">Connected to GitHub</string>
-    <string name="appearance_title">Appearance</string>
-    <string name="appearance_footer">This is the theme for this app. Set the home screen widget\'s theme separately in the Widget tab.</string>
-    <string name="app_theme">App theme</string>
-    <string name="dashboard_color">Dashboard color</string>
-    <string name="dashboard_color_widget">Widget</string>
-    <string name="dashboard_color_desc">Used for the dashboard\'s contribution graph and monthly and weekday charts. \'Widget\' follows the color picked in the Widget tab.</string>
-    <string name="sync_title">Sync</string>
-    <string name="sync_footer">Auto-refresh is skipped when the battery is low, and the widget is redrawn only when the graph changes.</string>
-    <string name="refresh_interval">Auto-refresh interval</string>
-    <string name="refresh_hours">%1$dh</string>
-    <string name="last_synced">Last synced</string>
-    <string name="never">Never</string>
-    <string name="refresh_now">Refresh now</string>
+    <string name="settings_section_display">Display</string>
     <string name="account_title">Account</string>
-    <string name="manage_access">Manage GitHub access</string>
-    <string name="manage_access_desc">Revoke this app\'s access in Authorized OAuth Apps</string>
+    <string name="manage_access">Manage access on GitHub</string>
     <string name="sign_out">Sign out</string>
     <string name="about_title">About</string>
     <string name="version">Version</string>
     <string name="diagnostics">Diagnostics</string>
-    <string name="diagnostics_desc">Sync, sign-in, and network logs</string>
     <string name="source_code">Source code</string>
     <string name="sign_out_confirm_title">Sign out?</string>
     <string name="sign_out_confirm_body">The token and contribution data stored on this device will be deleted, and the widget will show a sign-in prompt.</string>
@@ -186,7 +161,6 @@
     <string name="reminder_toggle">Remind me if I haven\'t contributed today</string>
     <string name="reminder_toggle_off_desc">Get several reminders if today is still empty late in the day</string>
     <string name="reminder_next_check">Next check: %1$s</string>
-    <string name="reminder_on">On</string>
     <string name="notif_off_title">Notifications are off</string>
     <string name="notif_off_body">Allow notifications to get contribution reminders.</string>
     <string name="open_notification_settings">Open notification settings</string>
@@ -196,20 +170,17 @@
     <string name="reminder_interval">Interval</string>
     <string name="reminder_every_30">Every 30 min</string>
     <string name="reminder_every_60">Every hour</string>
-    <string name="reminder_times">%1$s (up to %2$d a day)</string>
-    <string name="reminder_preview">Preview notification</string>
+    <string name="reminder_times">Checks at %1$s</string>
     <!-- 시각 표시 (DateTimeFormatter 패턴) -->
     <string name="time_pattern">h:mm a</string>
     <string name="reminder_today_at">Today %1$s</string>
     <string name="reminder_tomorrow_at">Tomorrow %1$s</string>
     <string name="reminder_needs_permission">Contribution reminders need notification permission</string>
-    <string name="turn_on_notifications_first">Turn on notifications first</string>
 
     <!-- 잔디 알림 (알림창) -->
     <string name="reminder_channel">Contribution reminders</string>
     <string name="reminder_channel_desc">Notifies you when you haven\'t contributed on GitHub by late in the day</string>
     <string name="reminder_action_stop">Stop for today</string>
-    <string name="reminder_preview_suffix">%1$s (preview)</string>
     <string name="left_hm">%1$dh %2$dm</string>
     <string name="left_m">%1$dm</string>
     <string name="reminder_at_risk_streak">your %1$d-day streak ends</string>

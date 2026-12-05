@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -245,7 +247,7 @@ fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) 
 private val RoundedShape6 = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
 
 @Composable
-fun AppSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+fun AppSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?) {
     val c = AppTheme.colors
     Switch(
         checked = checked,
@@ -495,16 +497,28 @@ fun ListRow(
     value: String? = null,
     destructive: Boolean = false,
     showChevron: Boolean = false,
+    /** 오른쪽 끝 아이콘 (바깥 링크 등). showChevron 대신 */
+    trailingIcon: ImageVector? = null,
     onClick: (() -> Unit)? = null,
     /** 설명 줄 색 (경고 등). 없으면 흐린 글자색 */
     descriptionColor: Color? = null,
+    /** 켜고 끄는 줄: 값을 주면 오른쪽에 스위치를 두고 줄 전체를 눌러도 바뀐다 */
+    checked: Boolean? = null,
+    onCheckedChange: ((Boolean) -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = AppTheme.colors
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                when {
+                    checked != null && onCheckedChange != null ->
+                        Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+                    onClick != null -> Modifier.clickable(onClick = onClick)
+                    else -> Modifier
+                },
+            )
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -524,9 +538,14 @@ fun ListRow(
             Spacer(Modifier.width(12.dp))
             trailing()
         }
-        if (showChevron) {
+        if (checked != null) {
+            Spacer(Modifier.width(12.dp))
+            AppSwitch(checked, onCheckedChange = null)
+        }
+        val endIcon = trailingIcon ?: AppIcons.ChevronRight.takeIf { showChevron }
+        if (endIcon != null) {
             Spacer(Modifier.width(8.dp))
-            Icon(AppIcons.ChevronRight, null, tint = c.mutedForeground, modifier = Modifier.size(16.dp))
+            Icon(endIcon, null, tint = c.mutedForeground, modifier = Modifier.size(16.dp))
         }
     }
 }

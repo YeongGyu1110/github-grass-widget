@@ -103,43 +103,18 @@
     <!-- 언어 -->
     <string name="language_title">언어</string>
     <string name="language_system">시스템</string>
-    <string name="language_footer">시스템은 휴대폰 언어를 따릅니다.</string>
 
     <!-- 설정 첫 화면 (항목 요약) -->
-    <string name="settings_group_app">앱</string>
-    <string name="appearance_language_title">화면 및 언어</string>
-    <string name="appearance_summary">%1$s 테마 · %2$s</string>
-    <string name="appearance_summary_color">%1$s 테마 · %2$s · %3$s</string>
-    <string name="summary_off">꺼짐</string>
-    <string name="reminder_summary_30">%1$s부터 30분마다</string>
-    <string name="reminder_summary_60">%1$s부터 1시간마다</string>
-    <string name="sync_summary">%1$d시간마다 · %2$s</string>
-    <string name="sync_summary_interval">%1$d시간마다</string>
 
     <!-- 설정 -->
     <string name="settings_title">설정</string>
-    <string name="connected">GitHub 연결됨</string>
-    <string name="appearance_title">화면</string>
-    <string name="appearance_footer">이 앱의 테마입니다. 홈 화면 위젯의 테마는 위젯 탭에서 따로 정합니다.</string>
-    <string name="app_theme">앱 테마</string>
-    <string name="dashboard_color">대시보드 색상</string>
-    <string name="dashboard_color_widget">위젯 색상</string>
-    <string name="dashboard_color_desc">대시보드의 잔디 그래프와 월별·요일별 차트에 쓰는 색입니다. \'위젯 색상\'은 위젯 탭에서 고른 색을 따릅니다.</string>
-    <string name="sync_title">동기화</string>
-    <string name="sync_footer">배터리가 부족하면 자동 새로고침을 건너뛰고, 그래프가 바뀌지 않으면 위젯을 다시 그리지 않습니다.</string>
-    <string name="refresh_interval">자동 새로고침 간격</string>
-    <string name="refresh_hours">%1$d시간</string>
-    <string name="last_synced">마지막 동기화</string>
-    <string name="never">없음</string>
-    <string name="refresh_now">지금 새로고침</string>
+    <string name="settings_section_display">화면</string>
     <string name="account_title">계정</string>
-    <string name="manage_access">GitHub 권한 관리</string>
-    <string name="manage_access_desc">Authorized OAuth Apps에서 이 앱의 권한을 철회(Revoke)할 수 있어요</string>
+    <string name="manage_access">GitHub에서 앱 권한 관리</string>
     <string name="sign_out">로그아웃</string>
     <string name="about_title">정보</string>
     <string name="version">버전</string>
     <string name="diagnostics">진단 기록</string>
-    <string name="diagnostics_desc">동기화·로그인·네트워크 기록</string>
     <string name="source_code">소스 코드</string>
     <string name="sign_out_confirm_title">로그아웃할까요?</string>
     <string name="sign_out_confirm_body">이 기기에 저장된 토큰과 기여 데이터가 삭제되고, 위젯에는 로그인 안내가 표시됩니다.</string>
@@ -172,7 +147,6 @@
     <string name="reminder_toggle">오늘 기여가 없으면 알림</string>
     <string name="reminder_toggle_off_desc">늦은 시간까지 잔디가 비어 있으면 여러 번 나눠 알려 드려요</string>
     <string name="reminder_next_check">다음 확인: %1$s</string>
-    <string name="reminder_on">켜짐</string>
     <string name="notif_off_title">알림 권한이 꺼져 있어요</string>
     <string name="notif_off_body">권한을 켜야 잔디 알림을 받을 수 있어요.</string>
     <string name="open_notification_settings">알림 설정 열기</string>
@@ -181,19 +155,16 @@
     <string name="reminder_interval">간격</string>
     <string name="reminder_every_30">30분마다</string>
     <string name="reminder_every_60">1시간마다</string>
-    <string name="reminder_times">%1$s (하루 최대 %2$d번)</string>
-    <string name="reminder_preview">알림 미리 보기</string>
+    <string name="reminder_times">%1$s에 확인해요</string>
     <string name="time_pattern">HH:mm</string>
     <string name="reminder_today_at">오늘 %1$s</string>
     <string name="reminder_tomorrow_at">내일 %1$s</string>
     <string name="reminder_needs_permission">알림 권한이 있어야 잔디 알림을 받을 수 있어요</string>
-    <string name="turn_on_notifications_first">알림 권한을 먼저 켜 주세요</string>
 
     <!-- 잔디 알림 (알림창) -->
     <string name="reminder_channel">잔디 알림</string>
     <string name="reminder_channel_desc">늦은 시간까지 오늘 GitHub 기여가 없을 때 알려 줍니다</string>
     <string name="reminder_action_stop">오늘은 그만</string>
-    <string name="reminder_preview_suffix">%1$s (미리 보기)</string>
     <string name="left_hm">%1$d시간 %2$d분</string>
     <string name="left_m">%1$d분</string>
     <string name="reminder_at_risk_streak">연속 %1$d일 기록이 끊겨요</string>

@@ -184,13 +184,12 @@ private fun MainRoute(activity: ComponentActivity) {
         settings = new
         store.save(new)
         if (new.appTheme != old.appTheme) DiagLog.log(ctx, "앱 테마 변경: ${old.appTheme} → ${new.appTheme}")
-        // 앱 테마·새로고침 간격·잔디 알림 설정만 바뀐 경우에는 위젯을 다시 그리지 않는다
+        // 앱 테마·잔디 알림 설정만 바뀐 경우에는 위젯을 다시 그리지 않는다
         val widgetPart = new.copy(
-            appTheme = old.appTheme, refreshHours = old.refreshHours, reminderEnabled = old.reminderEnabled,
+            appTheme = old.appTheme, reminderEnabled = old.reminderEnabled,
             reminderStartHour = old.reminderStartHour, reminderIntervalMin = old.reminderIntervalMin,
         )
         if (widgetPart != old) WidgetUpdater.updateAll(ctx)
-        if (new.refreshHours != old.refreshHours) Refresh.ensurePeriodic(ctx)
         if (new.reminderEnabled != old.reminderEnabled || new.reminderStartHour != old.reminderStartHour ||
             new.reminderIntervalMin != old.reminderIntervalMin
         ) {
@@ -261,10 +260,6 @@ private fun MainRoute(activity: ComponentActivity) {
                     notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else -> applySettings(settings.copy(reminderEnabled = true))
             }
-        },
-        onPreviewReminder = {
-            if (Reminders.canNotify(ctx)) Reminders.preview(ctx)
-            else Toast.makeText(ctx, R.string.turn_on_notifications_first, Toast.LENGTH_SHORT).show()
         },
         onOpenNotificationSettings = {
             runCatching {

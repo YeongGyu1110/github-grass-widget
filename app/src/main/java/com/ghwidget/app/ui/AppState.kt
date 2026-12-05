@@ -61,7 +61,6 @@ class HomeActions(
     val onCopyDiagnostics: (String) -> Unit = {},
     /** 잔디 알림 켜기/끄기 (켤 때 알림 권한 요청) */
     val onReminderToggle: (Boolean) -> Unit = {},
-    val onPreviewReminder: () -> Unit = {},
     val onOpenNotificationSettings: () -> Unit = {},
     /** "" = 휴대폰 언어 따르기 */
     val onLanguageChange: (String) -> Unit = {},

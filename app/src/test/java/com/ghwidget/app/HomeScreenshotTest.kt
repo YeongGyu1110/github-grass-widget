@@ -119,18 +119,21 @@ class HomeScreenshotTest {
             reminderNextAt = System.currentTimeMillis() + 3_600_000L,
         ),
         Tab.Settings,
-        "잔디 알림",
     )
 
     private val signedIn get() = base.copy(account = Account.SignedIn("octocat"), data = sampleData())
 
-    @Test fun settingsAppearanceLight() = shoot("settings_appearance_light", false, signedIn, Tab.Settings, "화면 및 언어")
-
-    @Test fun settingsSyncLight() = shoot("settings_sync_light", false, signedIn, Tab.Settings, "동기화")
-
-    /** 잔디 알림을 켰는데 알림 권한이 꺼져 있으면 첫 화면 요약이 경고로 */
-    @Test fun settingsHomeNotificationsOff() = shoot("settings_home_notifications_off", false,
+    /** 잔디 알림을 켰는데 알림 권한이 꺼져 있으면 안내와 설정 열기 버튼 */
+    @Test fun settingsNotificationsOff() = shoot("settings_notifications_off", false,
         signedIn.copy(settings = Settings(reminderEnabled = true), notificationsAllowed = false), Tab.Settings)
+
+    /** 첫 동기화가 실패하면 스피너 대신 이유와 다시 시도 버튼 */
+    @Test fun firstSyncFailedLight() = shoot("first_sync_failed_light", false,
+        base.copy(account = Account.SignedIn("octocat"), error = "인터넷에 연결할 수 없어 GitHub 주소를 찾지 못했어요"))
+
+    /** 인터넷이 없어 새로고침이 연결을 기다리는 중 */
+    @Test fun waitingForNetworkLight() = shoot("waiting_for_network_light", false,
+        signedIn.copy(waitingForNetwork = true))
 
     // 영어 기기
     @Test @Config(qualifiers = "en-w400dp-h1700dp-xhdpi")
@@ -156,12 +159,7 @@ class HomeScreenshotTest {
             reminderNextAt = System.currentTimeMillis() + 3_600_000L,
         ),
         Tab.Settings,
-        "Contribution reminder",
     )
-
-    @Test @Config(qualifiers = "en-w400dp-h1700dp-xhdpi")
-    fun settingsAppearanceEnglish() = shoot("en_settings_appearance_light", false,
-        base.copy(account = Account.SignedIn("octocat"), data = sampleData()), Tab.Settings, "Appearance & language")
 
     @Test fun loadingLight() = shoot("loading_light", false, base.copy(account = Account.SignedIn("octocat"), refreshing = true))
 

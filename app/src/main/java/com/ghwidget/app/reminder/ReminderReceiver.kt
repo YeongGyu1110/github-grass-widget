@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import com.ghwidget.app.data.DiagLog
 import com.ghwidget.app.data.Store
 import com.ghwidget.app.widget.WidgetUpdater
+import com.ghwidget.app.work.Refresh
 import java.time.LocalDate
 
 /**
@@ -35,8 +36,10 @@ class ReminderReceiver : BroadcastReceiver() {
             }
             Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 Reminders.schedule(context)
-                // 위젯이 이전 버전의 누름 동작을 들고 있지 않도록 새 버전으로 다시 그린다
+                // 위젯이 이전 버전의 누름 동작을 들고 있지 않도록 새 버전으로 다시 그리고,
+                // 자동 새로고침 간격이 바뀌었을 수 있으니 다시 등록한다
                 WidgetUpdater.updateAll(context)
+                if (WidgetUpdater.ids(context).isNotEmpty()) Refresh.ensurePeriodic(context)
             }
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_TIME_CHANGED,

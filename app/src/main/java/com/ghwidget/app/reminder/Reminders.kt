@@ -167,13 +167,6 @@ object Reminders {
         post(ctx, title, text)
     }
 
-    /** 설정에서 "알림 미리 보기" */
-    fun preview(context: Context) {
-        val ctx = context.applicationContext
-        val (title, text) = message(ctx, 1, 4, 12, 180)
-        post(ctx, title, ctx.getString(R.string.reminder_preview_suffix, text))
-    }
-
     private fun post(ctx: Context, title: String, text: String) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(

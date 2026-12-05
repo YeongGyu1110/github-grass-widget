@@ -83,7 +83,7 @@ object Reminders {
             minutesLeft <= 90 -> r.getString(R.string.reminder_soon_title) to r.getString(R.string.reminder_soon_body, left, atRisk)
             index == 1 -> r.getString(R.string.reminder_first_title) to
                 if (streak > 0) r.getString(R.string.reminder_first_body_streak, streak) else r.getString(R.string.reminder_first_body)
-            else -> r.getString(R.string.reminder_mid_title, index, total) to
+            else -> r.getString(R.string.reminder_mid_title) to
                 if (streak > 0) r.getString(R.string.reminder_mid_body_streak, left, streak) else r.getString(R.string.reminder_mid_body, left)
         }
     }

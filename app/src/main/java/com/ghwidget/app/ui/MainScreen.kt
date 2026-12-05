@@ -25,6 +25,7 @@ import com.ghwidget.app.R
 import com.ghwidget.app.ui.components.AppIcons
 import com.ghwidget.app.ui.components.BottomNavBar
 import com.ghwidget.app.ui.components.NavItem
+import com.ghwidget.app.ui.components.PagePadding
 import com.ghwidget.app.ui.theme.AppTheme
 
 
@@ -66,8 +67,8 @@ fun TabPage(content: @Composable ColumnScope.() -> Unit) {
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.statusBars)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = PagePadding, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
         content = content,
     )
 }

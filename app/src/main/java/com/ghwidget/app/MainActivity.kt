@@ -359,7 +359,7 @@ private fun MainRoute(activity: ComponentActivity) {
     }
 
     val currentPending = pending
-    AppTheme(darkTheme = appDark) {
+    AppTheme(darkTheme = appDark, palette = settings.palette) {
         MainScreen(
             state = HomeState(
                 settings = settings,
@@ -382,6 +382,8 @@ private fun MainRoute(activity: ComponentActivity) {
                 requestingCode = requestingCode,
                 loginError = loginError,
                 canPinWidget = widgetManager.isRequestPinAppWidgetSupported,
+                // 화면으로 돌아올 때마다 다시 확인 (위젯 추가 창에서 돌아온 경우 등)
+                widgetPlaced = remember(resumedAt) { WidgetUpdater.ids(ctx, widgetManager).isNotEmpty() },
                 versionName = versionName,
                 systemDark = systemDark,
                 avatar = avatar,

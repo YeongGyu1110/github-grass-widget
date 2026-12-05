@@ -4,8 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,25 +12,30 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -41,63 +44,55 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ghwidget.app.ui.theme.AppTheme
 import com.ghwidget.app.ui.theme.Radius
 
-// ------------------------------------------------------------------ 카드
+/** 화면 좌우 여백. 목록 행은 이만큼 밖으로 넓혀 눌림 표시가 화면 끝까지 닿게 한다 */
+val PagePadding = 20.dp
 
-/** 흰 바탕 + 1px 테두리 카드 (그림자 없음) */
-@Composable
-fun AppCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val c = AppTheme.colors
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(Radius.card)
-            .background(c.card)
-            .border(1.dp, c.border, Radius.card)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        content = content,
-    )
+/** 부모 여백을 무시하고 좌우로 horizontal 만큼 넓힌다 (목록 행의 눌림 표시용) */
+fun Modifier.bleed(horizontal: Dp): Modifier = layout { measurable, constraints ->
+    val extra = horizontal.roundToPx() * 2
+    if (!constraints.hasBoundedWidth) {
+        val p = measurable.measure(constraints)
+        return@layout layout(p.width, p.height) { p.place(0, 0) }
+    }
+    val p = measurable.measure(constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra))
+    layout(p.width - extra, p.height) { p.place(-extra / 2, 0) }
 }
 
 @Composable
-fun CardHeader(
-    title: String,
-    description: String? = null,
-    trailing: (@Composable RowScope.() -> Unit)? = null,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = AppTheme.colors.foreground)
-            if (description != null) {
-                Text(description, style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.mutedForeground)
-            }
-        }
-        if (trailing != null) {
-            Spacer(Modifier.width(12.dp))
-            trailing()
-        }
+fun AppDivider(modifier: Modifier = Modifier) = HorizontalDivider(modifier, thickness = 1.dp, color = AppTheme.colors.border)
+
+/** 화면 안의 구역 제목 (화면 읽기 프로그램에는 제목으로 알림) */
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text,
+            style = MaterialTheme.typography.titleMedium,
+            color = AppTheme.colors.foreground,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        if (trailing != null) trailing()
     }
 }
-
-@Composable
-fun AppDivider() = HorizontalDivider(thickness = 1.dp, color = AppTheme.colors.border)
 
 @Composable
 fun FieldLabel(text: String, modifier: Modifier = Modifier, trailing: String? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = MaterialTheme.typography.titleSmall, color = AppTheme.colors.foreground, modifier = Modifier.weight(1f))
         if (trailing != null) {
-            Text(trailing, style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.mutedForeground)
+            Text(trailing, style = MaterialTheme.typography.bodyMedium, color = AppTheme.colors.mutedForeground)
         }
     }
 }
@@ -121,35 +116,38 @@ fun AppButton(
     val padding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
     val content: @Composable RowScope.() -> Unit = {
         if (loading) {
-            Spinner(size = 14.dp, color = spinnerColorFor(variant, destructive))
+            Spinner(size = 14.dp, color = buttonContentColor(variant, destructive))
             Spacer(Modifier.width(8.dp))
         } else if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
-    val m = modifier.height(40.dp)
+    val m = modifier.heightIn(min = 48.dp)
     when (variant) {
-        ButtonVariant.Primary -> Button(
-            onClick = onClick, modifier = m, enabled = enabled && !loading, shape = Radius.control,
-            contentPadding = padding,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (destructive) c.destructive else c.primary,
-                contentColor = if (destructive) Color.White else c.primaryForeground,
-                disabledContainerColor = (if (destructive) c.destructive else c.primary).copy(alpha = 0.5f),
-                disabledContentColor = (if (destructive) Color.White else c.primaryForeground).copy(alpha = 0.8f),
-            ),
-            elevation = null,
-            content = content,
-        )
+        ButtonVariant.Primary -> {
+            val bg = if (destructive) c.destructive else c.accent
+            val fg = if (destructive) c.background else c.onAccent
+            Button(
+                onClick = onClick, modifier = m, enabled = enabled && !loading, shape = Radius.control,
+                contentPadding = padding,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = bg, contentColor = fg,
+                    disabledContainerColor = bg.copy(alpha = 0.5f), disabledContentColor = fg.copy(alpha = 0.8f),
+                ),
+                elevation = null,
+                content = content,
+            )
+        }
         ButtonVariant.Outline -> OutlinedButton(
             onClick = onClick, modifier = m, enabled = enabled && !loading, shape = Radius.control,
             contentPadding = padding,
             border = BorderStroke(1.dp, c.border),
             colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = c.card,
+                containerColor = c.surface,
                 contentColor = if (destructive) c.destructive else c.foreground,
+                disabledContainerColor = c.surface,
                 disabledContentColor = c.mutedForeground,
             ),
             content = content,
@@ -166,35 +164,11 @@ fun AppButton(
 }
 
 @Composable
-private fun spinnerColorFor(variant: ButtonVariant, destructive: Boolean): Color {
+private fun buttonContentColor(variant: ButtonVariant, destructive: Boolean): Color {
     val c = AppTheme.colors
     return when (variant) {
-        ButtonVariant.Primary -> if (destructive) Color.White else c.primaryForeground
+        ButtonVariant.Primary -> if (destructive) c.background else c.onAccent
         else -> if (destructive) c.destructive else c.foreground
-    }
-}
-
-/** 테두리 있는 정사각형 아이콘 버튼 */
-@Composable
-fun AppIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-    loading: Boolean = false,
-) {
-    val c = AppTheme.colors
-    Box(
-        Modifier
-            .size(36.dp)
-            .clip(Radius.control)
-            .background(c.card)
-            .border(1.dp, c.border, Radius.control)
-            .clickable(enabled = enabled && !loading, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (loading) Spinner(size = 14.dp, color = c.mutedForeground)
-        else Icon(icon, contentDescription, tint = c.foreground, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -205,16 +179,19 @@ fun Spinner(size: Dp = 16.dp, color: Color = AppTheme.colors.mutedForeground) {
 
 // ------------------------------------------------------------------ 입력
 
-/** shadcn Tabs 처럼 생긴 단일 선택 컨트롤 */
+/** 하나만 고르는 컨트롤. 화면 읽기 프로그램에는 라디오 버튼 묶음으로 알린다 */
 @Composable
 fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = AppTheme.colors
+    val shape = RoundedCornerShape(6.dp)
     Row(
         modifier
             .fillMaxWidth()
             .clip(Radius.control)
-            .background(c.muted)
-            .padding(3.dp),
+            .background(c.surface)
+            .border(1.dp, c.border, Radius.control)
+            .padding(3.dp)
+            .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEachIndexed { i, label ->
@@ -222,20 +199,20 @@ fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) 
             Box(
                 Modifier
                     .weight(1f)
-                    .height(32.dp)
+                    .height(38.dp)
+                    .clip(shape)
                     .then(
                         if (selected) Modifier
-                            .shadow(1.dp, RoundedShape6, clip = false)
-                            .clip(RoundedShape6)
-                            .background(if (c.isDark) c.border else c.card)
-                        else Modifier.clip(RoundedShape6)
+                            .background(if (c.isDark) c.border else c.background)
+                            .border(1.dp, c.border, shape)
+                        else Modifier,
                     )
-                    .clickable { onSelect(i) },
+                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(i) }),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
                     color = if (selected) c.foreground else c.mutedForeground,
                     maxLines = 1,
                 )
@@ -244,8 +221,6 @@ fun SegmentedControl(options: List<String>, selectedIndex: Int, onSelect: (Int) 
     }
 }
 
-private val RoundedShape6 = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
-
 @Composable
 fun AppSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?) {
     val c = AppTheme.colors
@@ -253,20 +228,27 @@ fun AppSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?) {
         checked = checked,
         onCheckedChange = onCheckedChange,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = c.primaryForeground,
-            checkedTrackColor = c.primary,
-            checkedBorderColor = c.primary,
-            uncheckedThumbColor = if (c.isDark) c.mutedForeground else Color.White,
-            uncheckedTrackColor = c.border,
+            checkedThumbColor = c.onAccent,
+            checkedTrackColor = c.accent,
+            checkedBorderColor = c.accent,
+            uncheckedThumbColor = c.mutedForeground,
+            uncheckedTrackColor = c.surface,
             uncheckedBorderColor = c.border,
         ),
     )
 }
 
-/** 얇은 트랙 + 테두리 있는 동그란 손잡이 (shadcn Slider 모양) */
+/** 얇은 트랙 + 동그란 손잡이 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppSlider(value: Float, onValueChange: (Float) -> Unit, onValueChangeFinished: () -> Unit, steps: Int, range: ClosedFloatingPointRange<Float>) {
+fun AppSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+    steps: Int,
+    range: ClosedFloatingPointRange<Float>,
+    modifier: Modifier = Modifier,
+) {
     val c = AppTheme.colors
     Slider(
         value = value,
@@ -274,144 +256,63 @@ fun AppSlider(value: Float, onValueChange: (Float) -> Unit, onValueChangeFinishe
         onValueChangeFinished = onValueChangeFinished,
         valueRange = range,
         steps = steps,
+        modifier = modifier,
         thumb = {
             Box(
                 Modifier
-                    .size(20.dp)
-                    .shadow(1.dp, CircleShape)
+                    .size(22.dp)
                     .clip(CircleShape)
-                    .background(c.card)
-                    .border(2.dp, c.primary, CircleShape)
+                    .background(c.background)
+                    .border(2.dp, c.accent, CircleShape),
             )
         },
         track = { state ->
             val span = state.valueRange.endInclusive - state.valueRange.start
             val fraction = if (span <= 0f) 0f else ((state.value - state.valueRange.start) / span).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(Radius.pill).background(c.muted)) {
-                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(Radius.pill).background(c.primary))
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(Radius.pill).background(c.border)) {
+                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().clip(Radius.pill).background(c.accent))
             }
         },
     )
 }
 
-/** 제목 + 설명 + 오른쪽 컨트롤 한 줄 */
-@Composable
-fun SettingRow(title: String, description: String? = null, trailing: @Composable () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = AppTheme.colors.foreground)
-            if (description != null) {
-                Text(description, style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.mutedForeground)
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        trailing()
-    }
-}
-
 // ------------------------------------------------------------------ 표시
 
-enum class BadgeTone { Neutral, Success, Destructive }
-
+/** 문제 안내: 무엇이 잘못됐는지 한 줄 + 이유 */
 @Composable
-fun StatusBadge(text: String, tone: BadgeTone = BadgeTone.Neutral) {
+fun Alert(title: String, message: String, modifier: Modifier = Modifier) {
     val c = AppTheme.colors
-    val dot = when (tone) {
-        BadgeTone.Neutral -> c.mutedForeground
-        BadgeTone.Success -> c.success
-        BadgeTone.Destructive -> c.destructive
-    }
     Row(
-        Modifier
-            .clip(Radius.pill)
-            .border(1.dp, c.border, Radius.pill)
-            .padding(horizontal = 10.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(Modifier.size(6.dp).clip(CircleShape).background(dot))
-        Text(text, style = MaterialTheme.typography.labelMedium, color = c.foreground)
-    }
-}
-
-@Composable
-fun StatTile(label: String, value: String, modifier: Modifier = Modifier, unit: String? = null) {
-    val c = AppTheme.colors
-    Column(
         modifier
-            .clip(Radius.control)
-            .border(1.dp, c.border, Radius.control)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = c.mutedForeground, maxLines = 1)
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(value, style = MaterialTheme.typography.titleLarge, color = c.foreground, maxLines = 1)
-            if (unit != null) {
-                Spacer(Modifier.width(2.dp))
-                Text(unit, style = MaterialTheme.typography.bodySmall, color = c.mutedForeground,
-                    modifier = Modifier.padding(bottom = 3.dp))
-            }
-        }
-    }
-}
-
-/** 오류 안내 상자 */
-@Composable
-fun Alert(title: String, message: String) {
-    val c = AppTheme.colors
-    Row(
-        Modifier
             .fillMaxWidth()
             .clip(Radius.control)
             .background(c.destructiveMuted)
-            .border(1.dp, c.destructive.copy(alpha = 0.35f), Radius.control)
-            .padding(12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(AppIcons.AlertCircle, null, tint = c.destructive, modifier = Modifier.size(16.dp).padding(top = 1.dp))
+        Icon(AppIcons.AlertCircle, null, tint = c.destructive, modifier = Modifier.padding(top = 2.dp).size(16.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = c.destructive)
-            Text(message, style = MaterialTheme.typography.bodySmall, color = c.destructive)
+            Text(title, style = MaterialTheme.typography.labelLarge, color = c.destructive)
+            Text(message, style = MaterialTheme.typography.bodySmall, color = c.foreground)
         }
     }
-}
-
-/** 점 목록 한 줄 */
-@Composable
-fun Bullet(text: String) {
-    val c = AppTheme.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.padding(top = 7.dp).size(4.dp).clip(CircleShape).background(c.mutedForeground))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = c.mutedForeground)
-    }
-}
-
-@Composable
-fun Footnote(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-        color = AppTheme.colors.mutedForeground,
-        textAlign = TextAlign.Center,
-        modifier = modifier.fillMaxWidth(),
-    )
 }
 
 // ------------------------------------------------------------------ 페이지 구조
 
-/** 탭 화면 상단 제목 + 오른쪽 동작 버튼 */
+/** 탭 화면 맨 위 제목 */
 @Composable
-fun PageHeader(title: String, subtitle: String? = null, actions: (@Composable RowScope.() -> Unit)? = null) {
-    val c = AppTheme.colors
+fun PageHeader(title: String, actions: (@Composable RowScope.() -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, color = c.foreground)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.mutedForeground)
-        }
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineMedium,
+            color = AppTheme.colors.foreground,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
         if (actions != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
     }
 }
@@ -422,43 +323,33 @@ data class NavItem(val label: String, val icon: ImageVector)
 @Composable
 fun BottomNavBar(items: List<NavItem>, selectedIndex: Int, onSelect: (Int) -> Unit) {
     val c = AppTheme.colors
-    Column(Modifier.fillMaxWidth().background(c.card)) {
+    Column(Modifier.fillMaxWidth().background(c.background)) {
         AppDivider()
         Row(
             Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .height(64.dp)
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 8.dp)
+                .selectableGroup(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEachIndexed { i, item ->
                 val selected = i == selectedIndex
+                val tint = if (selected) c.foreground else c.mutedForeground
                 Column(
                     Modifier
                         .weight(1f)
-                        .clip(Radius.control)
-                        .clickable { onSelect(i) }
-                        .padding(vertical = 6.dp),
+                        .fillMaxHeight()
+                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(i) }),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                 ) {
-                    Box(
-                        Modifier
-                            .clip(Radius.pill)
-                            .background(if (selected) c.muted else Color.Transparent)
-                            .padding(horizontal = 18.dp, vertical = 4.dp),
-                    ) {
-                        Icon(
-                            item.icon, null,
-                            tint = if (selected) c.foreground else c.mutedForeground,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                    Icon(item.icon, null, tint = tint, modifier = Modifier.size(22.dp))
                     Text(
                         item.label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (selected) c.foreground else c.mutedForeground,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+                        color = tint,
                     )
                 }
             }
@@ -466,33 +357,30 @@ fun BottomNavBar(items: List<NavItem>, selectedIndex: Int, onSelect: (Int) -> Un
     }
 }
 
-/** 설정 목록 묶음: 작은 제목 + 테두리 카드 안에 행들 */
+/** 목록 묶음: 작은 제목 + 구분선으로 나뉜 행들 (테두리 상자 없이) */
 @Composable
 fun ListGroup(title: String?, footer: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = AppTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column {
         if (title != null) {
-            Text(title, style = MaterialTheme.typography.labelMedium, color = c.mutedForeground, modifier = Modifier.padding(start = 4.dp))
+            Text(
+                title,
+                style = MaterialTheme.typography.labelMedium,
+                color = c.mutedForeground,
+                modifier = Modifier.padding(bottom = 2.dp).semantics { heading() },
+            )
         }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(Radius.card)
-                .background(c.card)
-                .border(1.dp, c.border, Radius.card),
-            content = content,
-        )
+        Column(content = content)
         if (footer != null) {
-            Text(footer, style = MaterialTheme.typography.bodySmall, color = c.mutedForeground, modifier = Modifier.padding(horizontal = 4.dp))
+            Text(footer, style = MaterialTheme.typography.bodySmall, color = c.mutedForeground, modifier = Modifier.padding(top = 12.dp))
         }
     }
 }
 
-/** 목록 한 행: 아이콘 + 제목/설명 + 오른쪽 값 또는 컨트롤 */
+/** 목록 한 행: 제목/설명 + 오른쪽 값 또는 컨트롤. 눌림 표시는 화면 끝까지 */
 @Composable
 fun ListRow(
     title: String,
-    icon: ImageVector? = null,
     description: String? = null,
     value: String? = null,
     destructive: Boolean = false,
@@ -505,29 +393,32 @@ fun ListRow(
     /** 켜고 끄는 줄: 값을 주면 오른쪽에 스위치를 두고 줄 전체를 눌러도 바뀐다 */
     checked: Boolean? = null,
     onCheckedChange: ((Boolean) -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = AppTheme.colors
     Row(
         Modifier
             .fillMaxWidth()
+            .bleed(PagePadding)
             .then(
                 when {
                     checked != null && onCheckedChange != null ->
                         Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-                    onClick != null -> Modifier.clickable(onClick = onClick)
+                    onClick != null -> Modifier.clickable(onClick = onClick, role = Role.Button)
                     else -> Modifier
                 },
             )
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .heightIn(min = 56.dp)
+            .padding(horizontal = PagePadding, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            Icon(icon, null, tint = if (destructive) c.destructive else c.mutedForeground, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(14.dp))
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = if (destructive) c.destructive else c.foreground)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (destructive) c.destructive else c.foreground)
             if (description != null) Text(description, style = MaterialTheme.typography.bodySmall, color = descriptionColor ?: c.mutedForeground)
         }
         if (value != null) {
@@ -545,19 +436,7 @@ fun ListRow(
         val endIcon = trailingIcon ?: AppIcons.ChevronRight.takeIf { showChevron }
         if (endIcon != null) {
             Spacer(Modifier.width(8.dp))
-            Icon(endIcon, null, tint = c.mutedForeground, modifier = Modifier.size(16.dp))
+            Icon(endIcon, null, tint = c.mutedForeground, modifier = Modifier.size(18.dp))
         }
-    }
-}
-
-/** 둥근 사각 배경 안의 아이콘 (기능 소개·통계 카드에 사용) */
-@Composable
-fun IconTile(icon: ImageVector, size: Dp = 32.dp, tint: Color = AppTheme.colors.foreground) {
-    val c = AppTheme.colors
-    Box(
-        Modifier.size(size).clip(Radius.control).background(c.muted),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.5f))
     }
 }

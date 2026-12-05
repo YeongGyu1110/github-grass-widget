@@ -33,81 +33,64 @@
 
     <!-- 로그인 전 소개 -->
     <string name="onboarding_title">Your GitHub contributions,\nright on your home screen</string>
-    <string name="onboarding_body">Sign in to GitHub to show your contribution graph as a widget that keeps itself up to date.</string>
-    <string name="feature_resize_title">Fits any size</string>
-    <string name="feature_resize_desc">Resize the widget and the date range adjusts automatically.</string>
-    <string name="feature_battery_title">Battery-friendly sync</string>
-    <string name="feature_battery_desc">Redraws only when something changes, and takes a break when the battery is low.</string>
-    <string name="feature_readonly_title">Read-only access</string>
-    <string name="feature_readonly_desc">Requests read-only access to public information only. Private repositories stay out of reach.</string>
-    <string name="sign_in_again_title">Please sign in again</string>
+    <string name="onboarding_body">Sign in with GitHub to put your contribution graph on your home screen. It stays up to date on its own.</string>
+    <string name="sign_in_again_title">Sign in again</string>
     <string name="preparing">Preparing…</string>
     <string name="continue_with_github">Continue with GitHub</string>
-    <string name="opens_browser">GitHub\'s authorization page opens in your browser</string>
+    <string name="opens_browser">GitHub opens in your browser. The app only asks to read public information.</string>
     <string name="sign_in_failed">Couldn\'t sign in</string>
     <string name="enter_code">Enter this code on GitHub</string>
     <string name="copy_code_open">Copy code and open GitHub</string>
-    <string name="signed_in_after_authorize">You\'ll be signed in automatically once you authorize</string>
+    <string name="signed_in_after_authorize">You\'re signed in as soon as you authorize on GitHub</string>
     <string name="login_code_clip_label">GitHub sign-in code</string>
 
     <!-- 대시보드 -->
-    <string name="dashboard_last_synced">Last synced %1$s · Pull to refresh</string>
+    <string name="dashboard_synced">Synced %1$s</string>
     <string name="no_data_yet">No data yet</string>
-    <string name="waiting_for_network">Will refresh once you\'re online</string>
+    <string name="waiting_for_network">Refreshes once you\'re online</string>
     <string name="try_again">Try again</string>
     <string name="sync_failed">Couldn\'t sync</string>
-    <string name="graph_title">Contributions</string>
-    <plurals name="graph_subtitle">
+    <plurals name="graph_headline">
         <item quantity="one">%1$s contribution in the last year</item>
         <item quantity="other">%1$s contributions in the last year</item>
     </plurals>
-    <string name="graph_hint">Tap a square to see that day\'s contributions</string>
-    <string name="day_no_contributions">No contributions</string>
-    <plurals name="day_contributions">
+    <string name="graph_hint">Tap a square to see that day</string>
+    <!-- 고른 날: "14 contributions on Mon, Dec 1" -->
+    <string name="day_summary">%2$s on %1$s</string>
+    <string name="day_summary_none">No contributions on %1$s</string>
+    <plurals name="value_contributions">
         <item quantity="one">%1$s contribution</item>
         <item quantity="other">%1$s contributions</item>
     </plurals>
-    <string name="stat_last_year">Last year</string>
+    <plurals name="value_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="stat_today">Today</string>
     <string name="stat_current_streak">Current streak</string>
     <string name="stat_longest_streak">Longest streak</string>
     <string name="stat_best_day">Best day</string>
-    <string name="unit_count"></string>
-    <plurals name="unit_days">
-        <item quantity="one">day</item>
-        <item quantity="other">days</item>
-    </plurals>
-    <string name="stat_daily_average">%1$s per day</string>
-    <string name="stat_today">Today: %1$d</string>
-    <plurals name="stat_active_days">
-        <item quantity="one">%1$d active day</item>
-        <item quantity="other">%1$d active days</item>
-    </plurals>
+    <!-- "14 contributions on Dec 1" -->
+    <string name="stat_best_day_value">%2$s on %1$s</string>
+    <string name="stat_active_days">Active days</string>
+    <string name="stat_daily_average">Daily average</string>
+    <string name="stat_daily_average_value">%1$s</string>
     <string name="stat_no_record">None yet</string>
-    <string name="monthly_title">Monthly contributions</string>
-    <string name="monthly_peak">Most active: %1$s · %2$s</string>
-    <string name="monthly_default">Last 12 months</string>
-    <string name="weekday_title">Day of the week</string>
-    <string name="weekday_peak">Most contributions on %1$s</string>
-    <string name="weekday_default">Contributions by day of the week</string>
+    <string name="monthly_title">By month</string>
+    <string name="weekday_title">By day of the week</string>
     <string name="loading_contributions">Loading contributions…</string>
 
     <!-- 위젯 탭 -->
     <string name="widget_title">Widget</string>
-    <string name="widget_subtitle">Customize your home screen widget</string>
-    <string name="preview_title">Preview</string>
-    <string name="preview_subtitle">Drawn the same way as the real widget</string>
-    <string name="style_title">Style</string>
     <string name="field_theme">Theme</string>
     <string name="field_color">Color</string>
     <string name="field_bg_opacity">Background opacity</string>
-    <string name="home_widget_title">Home screen widget</string>
-    <string name="home_widget_subtitle">Add it from your launcher or tap the button below</string>
-    <string name="add_widget">Add widget to home screen</string>
-    <string name="display_title">Display</string>
-    <string name="display_header">Header</string>
-    <string name="display_header_desc">Account name, contributions in the last year, current streak</string>
+    <string name="add_widget">Add to home screen</string>
+    <string name="add_widget_manual">Long-press your home screen, then add it from the widget list.</string>
+    <string name="display_title">Show</string>
+    <string name="display_header">Summary line</string>
+    <string name="display_header_desc">Account name, contributions in the last year, streak</string>
     <string name="display_months">Month labels</string>
-    <string name="display_months_desc">Show months above the graph</string>
 
     <!-- 언어 (앱 안에서 바꾸기, Android 13+) -->
     <string name="language_title">Language</string>
@@ -116,11 +99,9 @@
     <string name="lang_english" translatable="false">English</string>
     <string name="lang_korean" translatable="false">한국어</string>
 
-    <!-- 설정 첫 화면 (항목 요약) -->
-
     <!-- 설정 -->
     <string name="settings_title">Settings</string>
-    <string name="settings_section_display">Display</string>
+    <string name="settings_section_display">Appearance</string>
     <string name="account_title">Account</string>
     <string name="manage_access">Manage access on GitHub</string>
     <string name="sign_out">Sign out</string>
@@ -129,14 +110,14 @@
     <string name="diagnostics">Diagnostics</string>
     <string name="source_code">Source code</string>
     <string name="sign_out_confirm_title">Sign out?</string>
-    <string name="sign_out_confirm_body">The token and contribution data stored on this device will be deleted, and the widget will show a sign-in prompt.</string>
+    <string name="sign_out_confirm_body">This deletes the token and contribution data on this device. The widget will ask you to sign in.</string>
 
     <!-- 진단 기록 화면 (기록 내용 자체는 번역하지 않음) -->
     <string name="back">Back</string>
-    <string name="diag_summary_filtered">Showing %1$d of %2$d · Newest first</string>
+    <string name="diag_summary_filtered">Showing %1$d of %2$d</string>
     <plurals name="diag_summary">
-        <item quantity="one">%1$d entry · Newest first</item>
-        <item quantity="other">%1$d entries · Newest first</item>
+        <item quantity="one">%1$d entry, newest first</item>
+        <item quantity="other">%1$d entries, newest first</item>
     </plurals>
     <string name="diag_errors_only">Errors only</string>
     <string name="diag_all">All</string>
@@ -157,9 +138,9 @@
 
     <!-- 잔디 알림 설정 -->
     <string name="reminder_title">Contribution reminder</string>
-    <string name="reminder_footer">You\'re notified only when GitHub shows no contributions for today. Once a contribution shows up, the rest of today\'s reminders are skipped, and you can also stop them with \"Stop for today\" in the notification.</string>
+    <string name="reminder_footer">You\'re notified only while GitHub shows no contributions for today. Once one shows up, the rest of today\'s reminders are skipped. You can also tap \"Stop for today\" in a notification.</string>
     <string name="reminder_toggle">Remind me if I haven\'t contributed today</string>
-    <string name="reminder_toggle_off_desc">Get several reminders if today is still empty late in the day</string>
+    <string name="reminder_toggle_off_desc">A few reminders if today is still empty late in the day</string>
     <string name="reminder_next_check">Next check: %1$s</string>
     <string name="notif_off_title">Notifications are off</string>
     <string name="notif_off_body">Allow notifications to get contribution reminders.</string>
@@ -185,16 +166,16 @@
     <string name="left_m">%1$dm</string>
     <string name="reminder_at_risk_streak">your %1$d-day streak ends</string>
     <string name="reminder_at_risk_empty">today stays empty</string>
-    <string name="reminder_last_title">Last reminder: %1$s until midnight 🚨</string>
-    <string name="reminder_last_body">After midnight, %1$s. Make just one commit now!</string>
-    <string name="reminder_soon_title">Almost out of time ⏰</string>
+    <string name="reminder_last_title">Last reminder: %1$s until midnight</string>
+    <string name="reminder_last_body">After midnight, %1$s. One commit now is enough.</string>
+    <string name="reminder_soon_title">Midnight is close</string>
     <string name="reminder_soon_body">%1$s left until midnight. After that, %2$s.</string>
-    <string name="reminder_first_title">No contributions yet today 🌱</string>
-    <string name="reminder_first_body_streak">You\'ve kept your streak going for %1$d days. One commit keeps it alive today.</string>
+    <string name="reminder_first_title">No contributions yet today</string>
+    <string name="reminder_first_body_streak">You\'re on a %1$d-day streak. One commit keeps it going today.</string>
     <string name="reminder_first_body">You haven\'t contributed on GitHub today. One commit fills in today\'s square.</string>
-    <string name="reminder_mid_title">Still no contributions today (%1$d/%2$d)</string>
+    <string name="reminder_mid_title">Still no contributions today</string>
     <string name="reminder_mid_body_streak">%1$s left until midnight. One commit keeps your %2$d-day streak going.</string>
-    <string name="reminder_mid_body">%1$s left until midnight. One commit is all it takes to fill in today.</string>
+    <string name="reminder_mid_body">%1$s left until midnight. One commit fills in today\'s square.</string>
 
     <!-- 동기화 -->
     <string name="sync_channel">Sync</string>
@@ -233,7 +214,7 @@
     <string name="error_no_internet">Couldn\'t reach GitHub. Check your internet connection.</string>
     <string name="error_timeout">GitHub took too long to respond</string>
     <string name="error_connect">Couldn\'t connect to GitHub</string>
-    <string name="error_ssl">Couldn\'t create a secure connection (check your network)</string>
+    <string name="error_ssl">Couldn\'t create a secure connection. Check your network.</string>
     <string name="error_session_expired">Your sign-in expired. Sign in again in the app.</string>
     <string name="error_rate_limited">Rate limit reached. Retrying shortly (HTTP %1$d)</string>
     <string name="error_server">GitHub server error (HTTP %1$d)</string>

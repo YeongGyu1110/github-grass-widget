@@ -82,7 +82,7 @@ class HomeScreenshotTest {
         data = null,
         error = null,
         refreshing = false,
-        versionName = "v1.8.2",
+        versionName = "v2.0.0",
         languageSupported = true,
     )
 
@@ -129,7 +129,7 @@ class HomeScreenshotTest {
 
     /** 첫 동기화가 실패하면 스피너 대신 이유와 다시 시도 버튼 */
     @Test fun firstSyncFailedLight() = shoot("first_sync_failed_light", false,
-        base.copy(account = Account.SignedIn("octocat"), error = "인터넷에 연결할 수 없어 GitHub 주소를 찾지 못했어요"))
+        base.copy(account = Account.SignedIn("octocat"), error = "인터넷에 연결할 수 없어 GitHub에 접속하지 못했어요"))
 
     /** 인터넷이 없어 새로고침이 연결을 기다리는 중 */
     @Test fun waitingForNetworkLight() = shoot("waiting_for_network_light", false,

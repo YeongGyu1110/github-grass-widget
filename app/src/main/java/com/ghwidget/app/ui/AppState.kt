@@ -27,6 +27,8 @@ data class HomeState(
     val requestingCode: Boolean = false,
     val loginError: String? = null,
     val canPinWidget: Boolean = true,
+    /** 홈 화면에 위젯이 하나라도 있는지 (없을 때만 추가 버튼을 보여준다) */
+    val widgetPlaced: Boolean = false,
     val versionName: String = "",
     /** 미리보기에서 '시스템' 테마를 어느 쪽으로 그릴지 */
     val systemDark: Boolean = false,

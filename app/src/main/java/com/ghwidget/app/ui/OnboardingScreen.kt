@@ -7,11 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -24,9 +25,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,15 +38,13 @@ import androidx.compose.ui.unit.sp
 import com.ghwidget.app.R
 import com.ghwidget.app.ui.components.Alert
 import com.ghwidget.app.ui.components.AppButton
-import com.ghwidget.app.ui.components.AppDivider
 import com.ghwidget.app.ui.components.AppIcons
 import com.ghwidget.app.ui.components.ButtonVariant
-import com.ghwidget.app.ui.components.IconTile
 import com.ghwidget.app.ui.components.Spinner
 import com.ghwidget.app.ui.theme.AppTheme
 import com.ghwidget.app.ui.theme.Radius
 
-/** 로그인 전 전체 화면: 소개 + 아래 고정 로그인 영역 */
+/** 로그인 전 전체 화면: 무엇을 하는 앱인지 + 위젯 모습 + 아래 고정 로그인 영역 */
 @Composable
 fun OnboardingScreen(state: HomeState, actions: HomeActions) {
     val c = AppTheme.colors
@@ -53,74 +55,49 @@ fun OnboardingScreen(state: HomeState, actions: HomeActions) {
                 .weight(1f)
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp),
+                .padding(horizontal = 24.dp, vertical = 32.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                LogoMark(size = 52.dp)
-                Text(
-                    stringResource(R.string.onboarding_title),
-                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 28.sp, lineHeight = 36.sp),
-                    color = c.foreground,
-                )
-                Text(
-                    stringResource(R.string.onboarding_body),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = c.mutedForeground,
-                )
-            }
-
-            WidgetStage(state.settings, sample, null, state.systemDark)
-
-            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                Feature(AppIcons.Smartphone, stringResource(R.string.feature_resize_title), stringResource(R.string.feature_resize_desc))
-                Feature(AppIcons.Battery, stringResource(R.string.feature_battery_title), stringResource(R.string.feature_battery_desc))
-                Feature(AppIcons.Shield, stringResource(R.string.feature_readonly_title), stringResource(R.string.feature_readonly_desc))
-            }
+            LogoMark(size = 36.dp)
+            Spacer(Modifier.height(28.dp))
+            Text(
+                stringResource(R.string.onboarding_title),
+                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 36.sp),
+                color = c.foreground,
+                modifier = Modifier.semantics { heading() },
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.onboarding_body), style = MaterialTheme.typography.bodyLarge, color = c.mutedForeground)
+            Spacer(Modifier.height(32.dp))
+            WidgetStage(state.settings, sample, null, state.systemDark, reserveLargest = false)
         }
 
         // 아래 고정 영역
-        Column(Modifier.fillMaxWidth().background(c.card)) {
-            AppDivider()
-            Column(
-                Modifier
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                state.signOutNotice?.let { Alert(stringResource(R.string.sign_in_again_title), it) }
-                when (val account = state.account) {
-                    is Account.Pending -> LoginCodePanel(account, actions)
-                    else -> {
-                        AppButton(
-                            text = if (state.requestingCode) stringResource(R.string.preparing) else stringResource(R.string.continue_with_github),
-                            onClick = actions.onLogin,
-                            icon = AppIcons.Github,
-                            loading = state.requestingCode,
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                        )
-                        Text(
-                            stringResource(R.string.opens_browser),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.mutedForeground,
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
-                        )
-                    }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            state.signOutNotice?.let { Alert(stringResource(R.string.sign_in_again_title), it) }
+            when (val account = state.account) {
+                is Account.Pending -> LoginCodePanel(account, actions)
+                else -> {
+                    AppButton(
+                        text = if (state.requestingCode) stringResource(R.string.preparing) else stringResource(R.string.continue_with_github),
+                        onClick = actions.onLogin,
+                        icon = AppIcons.Github,
+                        loading = state.requestingCode,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    )
+                    Text(
+                        stringResource(R.string.opens_browser),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.mutedForeground,
+                    )
                 }
-                state.loginError?.let { Alert(stringResource(R.string.sign_in_failed), it) }
             }
-        }
-    }
-}
-
-@Composable
-private fun Feature(icon: ImageVector, title: String, description: String) {
-    val c = AppTheme.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        IconTile(icon, size = 36.dp)
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = c.foreground)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = c.mutedForeground)
+            state.loginError?.let { Alert(stringResource(R.string.sign_in_failed), it) }
         }
     }
 }
@@ -135,7 +112,7 @@ private fun LoginCodePanel(account: Account.Pending, actions: HomeActions) {
             Modifier
                 .fillMaxWidth()
                 .clip(Radius.control)
-                .background(c.muted)
+                .background(c.surface)
                 .border(1.dp, c.border, Radius.control)
                 .padding(vertical = 16.dp),
             contentAlignment = Alignment.Center,
@@ -155,16 +132,16 @@ private fun LoginCodePanel(account: Account.Pending, actions: HomeActions) {
             stringResource(R.string.copy_code_open),
             actions.onOpenGitHub,
             icon = AppIcons.ExternalLink,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spinner(size = 12.dp)
-            Spacer(Modifier.padding(start = 8.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 stringResource(R.string.signed_in_after_authorize),
                 style = MaterialTheme.typography.bodySmall,
                 color = c.mutedForeground,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             )
             AppButton(stringResource(R.string.cancel), actions.onCancelLogin, variant = ButtonVariant.Ghost)
         }

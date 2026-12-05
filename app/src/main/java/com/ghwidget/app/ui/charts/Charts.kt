@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -80,7 +82,7 @@ fun ContributionHeatmap(
     val height = monthH + cell * 7 + gap * 6
 
     val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(fontSize = 10.sp, color = c.mutedForeground)
+    val labelStyle = TextStyle(fontSize = 11.sp, color = c.mutedForeground)
     val scroll = rememberScrollState()
     LaunchedEffect(data.days.size) {
         snapshotFlow { scroll.maxValue }.first { it > 0 && it < Int.MAX_VALUE }
@@ -182,12 +184,18 @@ fun HeatmapLegend(levels: IntArray) {
 fun MonthlyBars(monthly: List<Pair<YearMonth, Int>>, barColor: Color, highlightColor: Color) {
     val c = AppTheme.colors
     val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(fontSize = 10.sp, color = c.mutedForeground)
-    val valueStyle = TextStyle(fontSize = 10.sp, color = c.foreground, fontWeight = FontWeight.Medium)
+    val labelStyle = TextStyle(fontSize = 11.sp, color = c.mutedForeground)
+    val valueStyle = TextStyle(fontSize = 11.sp, color = c.foreground, fontWeight = FontWeight.Medium)
     val maxValue = (monthly.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
     val peak = monthly.indexOfFirst { it.second == maxValue }
 
-    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+    val monthNames = monthly.map { it.first.month.getDisplayName(JTextStyle.SHORT, Locale.getDefault()) }
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(150.dp)
+            .semantics { contentDescription = monthly.indices.joinToString(", ") { "${monthNames[it]} ${monthly[it].second}" } },
+    ) {
         val labelH = 18.dp.toPx()
         val valueH = 16.dp.toPx()
         val chartH = size.height - labelH - valueH
@@ -215,7 +223,7 @@ fun MonthlyBars(monthly: List<Pair<YearMonth, Int>>, barColor: Color, highlightC
                 val t = measurer.measure(value.toString(), if (i == peak) valueStyle else labelStyle)
                 drawText(t, topLeft = Offset(x + barW / 2 - t.size.width / 2, y - t.size.height - 2.dp.toPx()))
             }
-            val label = measurer.measure(ym.month.getDisplayName(JTextStyle.SHORT, Locale.getDefault()), labelStyle)
+            val label = measurer.measure(monthNames[i], labelStyle)
             drawText(label, topLeft = Offset(i * slot + slot / 2 - label.size.width / 2, size.height - label.size.height))
         }
     }
@@ -231,8 +239,8 @@ fun WeekdayBars(weekdays: IntArray, barColor: Color, highlightColor: Color) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         weekdays.forEachIndexed { i, v ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(names[i], style = MaterialTheme.typography.labelMedium, color = c.mutedForeground, modifier = Modifier.width(28.dp))
-                Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(c.muted)) {
+                Text(names[i], style = MaterialTheme.typography.labelMedium, color = c.mutedForeground, modifier = Modifier.width(36.dp))
+                Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(c.border.copy(alpha = 0.45f))) {
                     Box(
                         Modifier
                             .fillMaxWidth(v.toFloat() / max)

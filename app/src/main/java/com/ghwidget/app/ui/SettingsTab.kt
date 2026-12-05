@@ -4,17 +4,19 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +31,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,11 +43,8 @@ import com.ghwidget.app.R
 import com.ghwidget.app.reminder.Reminders
 import com.ghwidget.app.ui.components.Alert
 import com.ghwidget.app.ui.components.AppButton
-import com.ghwidget.app.ui.components.AppCard
 import com.ghwidget.app.ui.components.AppDivider
-import com.ghwidget.app.ui.components.AppIconButton
 import com.ghwidget.app.ui.components.AppIcons
-import com.ghwidget.app.ui.components.AppSwitch
 import com.ghwidget.app.ui.components.ButtonVariant
 import com.ghwidget.app.ui.components.FieldLabel
 import com.ghwidget.app.ui.components.ListGroup
@@ -79,7 +81,7 @@ private fun SettingsHome(state: HomeState, actions: HomeActions, openDiagnostics
         PageHeader(stringResource(R.string.settings_title))
 
         ListGroup(stringResource(R.string.settings_section_display)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 FieldLabel(stringResource(R.string.field_theme))
                 val themes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
                 SegmentedControl(
@@ -89,8 +91,7 @@ private fun SettingsHome(state: HomeState, actions: HomeActions, openDiagnostics
                 )
             }
             if (state.languageSupported) {
-                AppDivider()
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     FieldLabel(stringResource(R.string.language_title))
                     val languages = listOf("", "en", "ko")
                     SegmentedControl(
@@ -106,15 +107,10 @@ private fun SettingsHome(state: HomeState, actions: HomeActions, openDiagnostics
 
         ListGroup(stringResource(R.string.account_title)) {
             val login = (state.account as? Account.SignedIn)?.login
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(login, state.avatar, size = 36.dp)
-                Text(
-                    login?.let { "@$it" } ?: stringResource(R.string.checking_account),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = c.foreground,
-                    modifier = Modifier.padding(start = 12.dp),
-                )
-            }
+            ListRow(
+                login ?: stringResource(R.string.checking_account),
+                leading = { Avatar(login, state.avatar, size = 32.dp) },
+            )
             AppDivider()
             ListRow(
                 stringResource(R.string.manage_access),
@@ -137,7 +133,7 @@ private fun SettingsHome(state: HomeState, actions: HomeActions, openDiagnostics
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
-            containerColor = c.card,
+            containerColor = c.background,
             shape = Radius.card,
             title = { Text(stringResource(R.string.sign_out_confirm_title), style = MaterialTheme.typography.titleMedium, color = c.foreground) },
             text = {
@@ -151,7 +147,7 @@ private fun SettingsHome(state: HomeState, actions: HomeActions, openDiagnostics
                 AppButton(stringResource(R.string.sign_out), { confirmSignOut = false; actions.onSignOut() }, destructive = true)
             },
             dismissButton = {
-                AppButton(stringResource(R.string.cancel), { confirmSignOut = false }, variant = ButtonVariant.Outline)
+                AppButton(stringResource(R.string.cancel), { confirmSignOut = false }, variant = ButtonVariant.Ghost)
             },
         )
     }
@@ -180,8 +176,7 @@ private fun ReminderGroup(state: HomeState, actions: HomeActions) {
         )
         if (!s.reminderEnabled) return@ListGroup
         if (!state.notificationsAllowed) {
-            AppDivider()
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Alert(stringResource(R.string.notif_off_title), stringResource(R.string.notif_off_body))
                 AppButton(
                     stringResource(R.string.open_notification_settings),
@@ -191,8 +186,7 @@ private fun ReminderGroup(state: HomeState, actions: HomeActions) {
                 )
             }
         }
-        AppDivider()
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // 시각 표시는 언어에 맞게 (한국어: 21시, 영어: 9 PM)
             val hourFormat = DateTimeFormatter.ofPattern(stringResource(R.string.reminder_hour_pattern))
             FieldLabel(stringResource(R.string.reminder_first_time))
@@ -202,7 +196,7 @@ private fun ReminderGroup(state: HomeState, actions: HomeActions) {
                 { actions.onSettingsChange(s.copy(reminderStartHour = REMINDER_HOURS[it])) },
             )
         }
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FieldLabel(stringResource(R.string.reminder_interval))
             SegmentedControl(
                 listOf(stringResource(R.string.reminder_every_30), stringResource(R.string.reminder_every_60)),
@@ -243,10 +237,18 @@ private fun DiagnosticsPage(actions: HomeActions, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
 
     TabPage {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-            AppIconButton(AppIcons.ChevronLeft, stringResource(R.string.back), onBack)
-            Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(R.string.diagnostics), style = MaterialTheme.typography.headlineSmall, color = c.foreground)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+            // 48dp 누를 자리, 아이콘은 왼쪽 여백에 맞춰 살짝 당긴다
+            IconButton(onClick = onBack, modifier = Modifier.padding(end = 4.dp)) {
+                Icon(AppIcons.ChevronLeft, stringResource(R.string.back), tint = c.foreground, modifier = Modifier.size(22.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    stringResource(R.string.diagnostics),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = c.foreground,
+                    modifier = Modifier.semantics { heading() },
+                )
                 Text(
                     if (filtered) stringResource(R.string.diag_summary_filtered, shown.size, entries.size) else pluralResource(R.plurals.diag_summary, entries.size, entries.size),
                     style = MaterialTheme.typography.bodySmall,
@@ -258,36 +260,47 @@ private fun DiagnosticsPage(actions: HomeActions, onBack: () -> Unit) {
                 destructive = true, icon = AppIcons.AlertCircle,
             ) { errorsOnly = !errorsOnly }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(stringResource(R.string.diag_all), ofSeverity.size, selected = kinds.isEmpty()) { kinds = emptySet() }
-            DiagLog.Kind.entries.forEach { kind ->
-                FilterChip(stringResource(kind.label), ofSeverity.count { it.kind == kind }, selected = kind in kinds) {
-                    kinds = if (kind in kinds) kinds - kind else kinds + kind
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(stringResource(R.string.diag_all), ofSeverity.size, selected = kinds.isEmpty()) { kinds = emptySet() }
+                DiagLog.Kind.entries.forEach { kind ->
+                    FilterChip(stringResource(kind.label), ofSeverity.count { it.kind == kind }, selected = kind in kinds) {
+                        kinds = if (kind in kinds) kinds - kind else kinds + kind
+                    }
                 }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppButton(
+                    if (filtered) stringResource(R.string.diag_copy_shown) else stringResource(R.string.diag_copy),
+                    {
+                        actions.onCopyDiagnostics(shown.reversed().joinToString("\n") { it.line })
+                        Toast.makeText(context, context.resources.getQuantityString(R.plurals.diag_copied, shown.size, shown.size), Toast.LENGTH_SHORT).show()
+                    },
+                    variant = ButtonVariant.Outline,
+                    icon = AppIcons.Copy,
+                    enabled = shown.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                )
+                AppButton(
+                    stringResource(R.string.diag_clear_all),
+                    { actions.onClearDiagnostics(); entries = emptyList() },
+                    variant = ButtonVariant.Outline,
+                    destructive = true,
+                    enabled = entries.isNotEmpty(),
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppButton(
-                if (filtered) stringResource(R.string.diag_copy_shown) else stringResource(R.string.diag_copy),
-                {
-                    actions.onCopyDiagnostics(shown.reversed().joinToString("\n") { it.line })
-                    Toast.makeText(context, context.resources.getQuantityString(R.plurals.diag_copied, shown.size, shown.size), Toast.LENGTH_SHORT).show()
-                },
-                variant = ButtonVariant.Outline,
-                icon = AppIcons.Copy,
-                enabled = shown.isNotEmpty(),
-                modifier = Modifier.weight(1f),
-            )
-            AppButton(
-                stringResource(R.string.diag_clear_all),
-                { actions.onClearDiagnostics(); entries = emptyList() },
-                variant = ButtonVariant.Outline,
-                destructive = true,
-                enabled = entries.isNotEmpty(),
-                modifier = Modifier.weight(1f),
-            )
-        }
-        AppCard {
+        // 기록은 한 덩어리 글이라 한 단계 들어간 면에 모아 둔다
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(Radius.card)
+                .background(c.surface)
+                .border(1.dp, c.border, Radius.card)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             if (shown.isEmpty()) {
                 Text(
                     if (entries.isEmpty()) stringResource(R.string.diag_empty) else stringResource(R.string.diag_empty_filtered),
@@ -295,30 +308,28 @@ private fun DiagnosticsPage(actions: HomeActions, onBack: () -> Unit) {
                     color = c.mutedForeground,
                 )
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    shown.forEach { DiagnosticsEntry(it) }
-                }
+                shown.forEach { DiagnosticsEntry(it) }
             }
         }
     }
 }
 
-/** 기록 한 건: 시각·종류 한 줄 + 내용 */
+/** 기록 한 건: 시각과 종류 한 줄 + 내용 */
 @Composable
 private fun DiagnosticsEntry(entry: DiagLog.Entry) {
     val c = AppTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            "${entry.time}  ·  ${stringResource(entry.kind.label)}",
+            "${entry.time}   ${stringResource(entry.kind.label)}",
             fontFamily = FontFamily.Monospace,
-            fontSize = 10.sp,
-            lineHeight = 13.sp,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
             color = c.mutedForeground,
         )
         Text(
             entry.message,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
             color = if (entry.isError) c.destructive else c.foreground,
         )
     }
@@ -335,18 +346,19 @@ private fun FilterChip(
     onClick: () -> Unit,
 ) {
     val c = AppTheme.colors
-    val fill = if (destructive) c.destructive else c.primary
+    val fill = if (destructive) c.destructive else c.foreground
     Row(
         Modifier
+            .heightIn(min = 36.dp)
             .clip(Radius.pill)
             .then(if (selected) Modifier.background(fill) else Modifier.border(1.dp, c.border, Radius.pill))
-            .clickable(onClick = onClick)
+            .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onClick() })
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        // 다크 테마의 빨강은 밝아서 흰 글자 대신 primaryForeground(다크에서는 짙은 색)를 쓴다
-        val fg = if (selected) c.primaryForeground else c.foreground
+        // 채워진 칩의 글자는 바탕색 (라이트: 흰색, 다크: 짙은 색)
+        val fg = if (selected) c.background else c.foreground
         if (icon != null) {
             Icon(icon, null, Modifier.size(14.dp), tint = if (selected) fg else if (destructive) c.destructive else c.mutedForeground)
         }

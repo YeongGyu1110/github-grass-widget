@@ -36,7 +36,9 @@ import com.ghwidget.app.ui.charts.HeatmapLegend
 import com.ghwidget.app.ui.charts.MonthlyBars
 import com.ghwidget.app.ui.charts.WeekdayBars
 import com.ghwidget.app.ui.components.Alert
+import com.ghwidget.app.ui.components.AppButton
 import com.ghwidget.app.ui.components.AppCard
+import com.ghwidget.app.ui.components.ButtonVariant
 import com.ghwidget.app.ui.components.AppIcons
 import com.ghwidget.app.ui.components.CardHeader
 import com.ghwidget.app.ui.components.IconTile
@@ -69,6 +71,7 @@ fun DashboardTab(state: HomeState, actions: HomeActions) {
                     Text(
                         when {
                             state.refreshing -> stringResource(R.string.syncing)
+                            state.waitingForNetwork -> stringResource(R.string.waiting_for_network)
                             state.data != null -> stringResource(R.string.dashboard_last_synced, relativeTime(LocalContext.current, state.data.fetchedAt))
                             else -> stringResource(R.string.no_data_yet)
                         },
@@ -78,13 +81,15 @@ fun DashboardTab(state: HomeState, actions: HomeActions) {
                 }
             }
 
-            if (state.error != null) Alert(stringResource(R.string.sync_failed), state.error)
-
             val data = state.data
-            if (data == null || data.days.isEmpty()) {
-                LoadingCard()
-            } else {
-                Dashboard(data, state)
+            when {
+                data != null && data.days.isNotEmpty() -> {
+                    if (state.error != null) Alert(stringResource(R.string.sync_failed), state.error)
+                    Dashboard(data, state)
+                }
+                // 첫 동기화가 실패했으면 "불러오는 중"을 띄워 두지 않고 이유와 다시 시도 버튼을 보여준다
+                state.error != null && !state.refreshing -> FirstSyncFailed(state.error, actions.onRefresh)
+                else -> LoadingCard()
             }
         }
     }
@@ -142,7 +147,7 @@ private fun Dashboard(data: ContributionData, state: HomeState) {
             StatCard(AppIcons.Activity, stringResource(R.string.stat_last_year), nf.format(data.total), stringResource(R.string.unit_count),
                 stringResource(R.string.stat_daily_average, "%.1f".format(insights.dailyAverage)), Modifier.weight(1f))
             StatCard(AppIcons.Flame, stringResource(R.string.stat_current_streak), streak.toString(), pluralResource(R.plurals.unit_days, streak),
-                stringResource(R.string.stat_today, data.days.last().count), Modifier.weight(1f))
+                stringResource(R.string.stat_today, data.byDate[LocalDate.now()]?.count ?: 0), Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val longest = data.longestStreak()
@@ -203,6 +208,14 @@ private fun StatCard(icon: ImageVector, label: String, value: String, unit: Stri
             }
             Text(caption, style = MaterialTheme.typography.bodySmall, color = c.mutedForeground, maxLines = 1)
         }
+    }
+}
+
+@Composable
+private fun FirstSyncFailed(message: String, onRetry: () -> Unit) {
+    AppCard {
+        Alert(stringResource(R.string.sync_failed), message)
+        AppButton(stringResource(R.string.try_again), onRetry, variant = ButtonVariant.Outline, modifier = Modifier.fillMaxWidth())
     }
 }
 

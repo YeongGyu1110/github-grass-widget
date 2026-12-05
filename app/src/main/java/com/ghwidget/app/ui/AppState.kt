@@ -22,6 +22,8 @@ data class HomeState(
     val data: ContributionData?,
     val error: String?,
     val refreshing: Boolean,
+    /** 새로고침을 요청했지만 인터넷이 없어 연결을 기다리는 중 */
+    val waitingForNetwork: Boolean = false,
     val requestingCode: Boolean = false,
     val loginError: String? = null,
     val canPinWidget: Boolean = true,

@@ -131,7 +131,8 @@ fun ContributionHeatmap(
                     if (col == 0 && d.dayOfMonth > 21) continue
                     val label = measurer.measure(d.month.getDisplayName(JTextStyle.SHORT, Locale.getDefault()), labelStyle)
                     val x = col * step
-                    if (x < lastLabelEnd + 6f) continue
+                    // 이전 라벨과 겹치거나 그래프 오른쪽 끝을 넘으면(가로 스크롤 영역이 잘라냄) 생략
+                    if (x < lastLabelEnd + 6f || x + label.size.width > size.width) continue
                     drawText(label, topLeft = Offset(x, 0f))
                     lastLabelEnd = x + label.size.width
                 }
@@ -173,7 +174,10 @@ fun HeatmapLegend(levels: IntArray) {
     }
 }
 
-/** 최근 12개월 월별 기여 막대 그래프. 이번 달은 진한 색으로 강조 */
+/**
+ * 최근 12개월 월별 기여 막대 그래프. 가장 많은 달을 진한 색으로 강조한다.
+ * 이번 달은 아직 진행 중이라 옅게 그려서, 지난달보다 갑자기 줄어든 것처럼 보이지 않게 한다
+ */
 @Composable
 fun MonthlyBars(monthly: List<Pair<YearMonth, Int>>, barColor: Color, highlightColor: Color) {
     val c = AppTheme.colors
@@ -181,6 +185,7 @@ fun MonthlyBars(monthly: List<Pair<YearMonth, Int>>, barColor: Color, highlightC
     val labelStyle = TextStyle(fontSize = 10.sp, color = c.mutedForeground)
     val valueStyle = TextStyle(fontSize = 10.sp, color = c.foreground, fontWeight = FontWeight.Medium)
     val maxValue = (monthly.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
+    val peak = monthly.indexOfFirst { it.second == maxValue }
 
     Canvas(Modifier.fillMaxWidth().height(150.dp)) {
         val labelH = 18.dp.toPx()
@@ -197,13 +202,17 @@ fun MonthlyBars(monthly: List<Pair<YearMonth, Int>>, barColor: Color, highlightC
             val y = valueH + chartH - h
             if (h > 0f) {
                 drawRoundRect(
-                    if (isLast) highlightColor else barColor,
+                    when {
+                        i == peak -> highlightColor
+                        isLast -> barColor.copy(alpha = 0.45f)
+                        else -> barColor
+                    },
                     Offset(x, y), Size(barW, h),
                     CornerRadius(4.dp.toPx()),
                 )
             }
-            if (value == maxValue || isLast) {
-                val t = measurer.measure(value.toString(), valueStyle)
+            if (i == peak || isLast) {
+                val t = measurer.measure(value.toString(), if (i == peak) valueStyle else labelStyle)
                 drawText(t, topLeft = Offset(x + barW / 2 - t.size.width / 2, y - t.size.height - 2.dp.toPx()))
             }
             val label = measurer.measure(ym.month.getDisplayName(JTextStyle.SHORT, Locale.getDefault()), labelStyle)

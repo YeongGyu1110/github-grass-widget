@@ -48,6 +48,8 @@
     <!-- 대시보드 -->
     <string name="dashboard_last_synced">마지막 동기화 %1$s · 당겨서 새로고침</string>
     <string name="no_data_yet">아직 데이터가 없습니다</string>
+    <string name="waiting_for_network">인터넷에 연결되면 새로고침합니다</string>
+    <string name="try_again">다시 시도</string>
     <string name="sync_failed">동기화하지 못했습니다</string>
     <string name="graph_title">기여 그래프</string>
     <plurals name="graph_subtitle">

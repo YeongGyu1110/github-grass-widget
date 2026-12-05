@@ -9,6 +9,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -131,7 +133,13 @@ private fun MainRoute(activity: ComponentActivity) {
 
     val workInfos by remember { WorkManager.getInstance(ctx).getWorkInfosForUniqueWorkFlow(Refresh.NOW) }
         .collectAsState(initial = emptyList())
-    val refreshing = workInfos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
+    // 실제로 돌고 있거나, 막 요청해서 곧 시작할 때만 "동기화 중"으로 본다.
+    // 인터넷이 없어 기다리는 작업이나 실패 뒤 재시도를 기다리는 작업까지 세면 표시가 끝나지 않는다
+    val running = workInfos.any { it.state == WorkInfo.State.RUNNING }
+    val queued = workInfos.any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount == 0 }
+    val online = isOnline(ctx)
+    val refreshing = running || (queued && online)
+    val waitingForNetwork = queued && !running && !online
     LaunchedEffect(refreshing) {
         if (!refreshing) reloadFromStore()
     }
@@ -349,6 +357,7 @@ private fun MainRoute(activity: ComponentActivity) {
                 languageSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
                 resumedAt = resumedAt,
                 refreshing = refreshing,
+                waitingForNetwork = waitingForNetwork,
                 requestingCode = requestingCode,
                 loginError = loginError,
                 canPinWidget = widgetManager.isRequestPinAppWidgetSupported,
@@ -374,6 +383,13 @@ private fun setAppLanguage(ctx: Context, tag: String) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     ctx.getSystemService(LocaleManager::class.java).applicationLocales =
         if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+}
+
+/** 인터넷을 쓸 수 있는 네트워크가 있는지 (새로고침 요청이 연결을 기다리는 중인지 가리는 데 쓴다) */
+private fun isOnline(ctx: Context): Boolean {
+    val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return true
+    val caps = cm.activeNetwork?.let(cm::getNetworkCapabilities) ?: return false
+    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
 
 private fun loadAvatar(store: Store): ImageBitmap? =

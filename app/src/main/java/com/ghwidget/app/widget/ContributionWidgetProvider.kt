@@ -5,23 +5,25 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
-import com.ghwidget.app.R
 import com.ghwidget.app.data.Store
 import com.ghwidget.app.work.Refresh
 
 class ContributionWidgetProvider : AppWidgetProvider() {
 
     companion object {
-        const val ACTION_REFRESH = "com.ghwidget.app.action.REFRESH"
+        /**
+         * 1.9.0 까지 위젯 그래프를 누르면 보내던 새로고침 요청.
+         * 지금은 위젯을 누르면 앱이 열리지만, 업데이트 직후 아직 다시 그려지지 않은 위젯이 보낼 수 있어 받아 둔다
+         */
+        private const val ACTION_REFRESH_LEGACY = "com.ghwidget.app.action.REFRESH"
         private const val STALE_MS = 30 * 60 * 1000L
         private const val AUTO_RETRY_MS = 5 * 60 * 1000L
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_REFRESH) {
-            Toast.makeText(context, R.string.widget_refreshing_toast, Toast.LENGTH_SHORT).show()
-            Refresh.now(context, "위젯 그래프 누름", showResult = true)
+        if (intent.action == ACTION_REFRESH_LEGACY) {
+            Refresh.now(context, "위젯 누름 (이전 버전 위젯)")
+            WidgetUpdater.updateAll(context)
             return
         }
         if (intent.action == Intent.ACTION_LOCALE_CHANGED) {

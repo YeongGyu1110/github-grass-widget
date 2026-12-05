@@ -90,7 +90,33 @@ class MainActivity : ComponentActivity() {
         DiagLog.log(this, if (savedInstanceState == null) "앱 화면 열림" else "앱 화면 다시 만들어짐 (테마 등 설정 변경)")
         // 이 앱의 언어를 바꾸고 돌아온 경우 위젯 문구도 맞춘다
         WidgetUpdater.updateIfLocaleChanged(this)
+        if (savedInstanceState == null) refreshIfFromWidget(intent)
         setContent { MainRoute(this) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        refreshIfFromWidget(intent)
+    }
+
+    /**
+     * 위젯을 눌러 열었으면 새로 받아 온다 (앱 아이콘으로 열 때는 받지 않는다).
+     * 방금 받은 데이터가 있으면 같은 요청을 또 보내지 않는다
+     */
+    private fun refreshIfFromWidget(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_FROM_WIDGET, false) != true) return
+        intent.removeExtra(EXTRA_FROM_WIDGET)
+        val store = Store(this)
+        if (store.accessToken == null) return
+        val fetchedAt = store.cachedData()?.fetchedAt ?: 0L
+        if (System.currentTimeMillis() - fetchedAt < WIDGET_REFRESH_MIN_GAP_MS) return
+        Refresh.now(this, "위젯에서 앱 열기")
+    }
+
+    companion object {
+        /** 위젯을 눌러 앱을 열었음 (WidgetUpdater) */
+        const val EXTRA_FROM_WIDGET = "from_widget"
+        private const val WIDGET_REFRESH_MIN_GAP_MS = 60_000L
     }
 }
 

@@ -110,11 +110,6 @@ fun WidgetTab(state: HomeState, actions: HomeActions) {
                         color = AppTheme.colors.mutedForeground)
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Bullet(stringResource(R.string.widget_tip_refresh))
-                Bullet(stringResource(R.string.widget_tip_open))
-                Bullet(stringResource(R.string.widget_tip_resize))
-            }
             if (state.canPinWidget) {
                 AppButton(stringResource(R.string.add_widget), actions.onPinWidget, icon = AppIcons.Plus, modifier = Modifier.fillMaxWidth())
             }

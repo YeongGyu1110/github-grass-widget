@@ -102,9 +102,6 @@
     <string name="field_bg_opacity">Background opacity</string>
     <string name="home_widget_title">Home screen widget</string>
     <string name="home_widget_subtitle">Add it from your launcher or tap the button below</string>
-    <string name="widget_tip_refresh">Tap the graph to refresh right away.</string>
-    <string name="widget_tip_open">Tap the name at the top of the widget to open this app.</string>
-    <string name="widget_tip_resize">Long-press to resize, and the date range adjusts automatically.</string>
     <string name="add_widget">Add widget to home screen</string>
     <string name="display_title">Display</string>
     <string name="display_header">Header</string>
@@ -233,10 +230,6 @@
     <string name="sync_notification_title">Syncing GitHub contributions</string>
 
     <!-- 홈 화면 위젯 -->
-    <string name="widget_refreshing_toast">Refreshing GitHub contributions…</string>
-    <string name="widget_refreshed_toast">GitHub contributions updated</string>
-    <string name="widget_up_to_date_toast">Already up to date</string>
-    <string name="widget_refresh_failed_toast">Couldn\'t refresh: %1$s</string>
     <string name="widget_sign_in_again">Sign in again. Open the app.</string>
     <string name="widget_sign_in">Open the app to sign in to GitHub</string>
     <plurals name="widget_header_long">
@@ -249,6 +242,11 @@
     </plurals>
     <string name="widget_header_compact">%1$s</string>
     <string name="widget_header_streak">" · %1$d-day streak"</string>
+    <!-- 화면 읽기 프로그램이 위젯을 읽을 때 -->
+    <plurals name="widget_description_data">
+        <item quantity="one">%1$s, %2$s contribution in the last year. Opens the app.</item>
+        <item quantity="other">%1$s, %2$s contributions in the last year. Opens the app.</item>
+    </plurals>
 
     <!-- 오류 -->
     <string name="error_code_expired">The sign-in code expired. Please sign in again.</string>

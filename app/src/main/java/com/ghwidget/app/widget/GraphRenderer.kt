@@ -28,7 +28,6 @@ import kotlin.math.sqrt
  */
 object GraphRenderer {
 
-    /** 위젯 레이아웃의 click_header 높이(34dp)와 맞춰야 함: PAD + HEADER_H + HEADER_GAP */
     private const val PAD = 12f
     private const val HEADER_H = 16f
     private const val HEADER_GAP = 6f

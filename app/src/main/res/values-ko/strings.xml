@@ -93,9 +93,6 @@
     <string name="field_bg_opacity">배경 불투명도</string>
     <string name="home_widget_title">홈 화면 위젯</string>
     <string name="home_widget_subtitle">런처에서 직접 추가하거나 아래 버튼을 누르세요</string>
-    <string name="widget_tip_refresh">그래프를 누르면 바로 새로고침합니다.</string>
-    <string name="widget_tip_open">위젯 위쪽 이름 부분을 누르면 이 앱이 열립니다.</string>
-    <string name="widget_tip_resize">길게 눌러 크기를 바꾸면 표시 기간이 자동으로 맞춰집니다.</string>
     <string name="add_widget">홈 화면에 위젯 추가</string>
     <string name="display_title">표시 요소</string>
     <string name="display_header">헤더</string>
@@ -217,10 +214,6 @@
     <string name="sync_notification_title">GitHub 잔디 동기화 중</string>
 
     <!-- 홈 화면 위젯 -->
-    <string name="widget_refreshing_toast">GitHub 잔디 새로고침 중…</string>
-    <string name="widget_refreshed_toast">GitHub 잔디를 새로 받아왔습니다</string>
-    <string name="widget_up_to_date_toast">이미 최신 상태입니다</string>
-    <string name="widget_refresh_failed_toast">새로고침하지 못했습니다: %1$s</string>
     <string name="widget_sign_in_again">다시 로그인이 필요합니다. 앱을 열어 주세요.</string>
     <string name="widget_sign_in">앱을 열어 GitHub에 로그인하세요</string>
     <plurals name="widget_header_long">
@@ -231,6 +224,9 @@
     </plurals>
     <string name="widget_header_compact">%1$s회</string>
     <string name="widget_header_streak">" · 연속 %1$d일"</string>
+    <plurals name="widget_description_data">
+        <item quantity="other">%1$s, 최근 1년 %2$s회 기여. 누르면 앱이 열립니다.</item>
+    </plurals>
 
     <!-- 오류 -->
     <string name="error_code_expired">로그인 코드가 만료되었습니다. 다시 로그인해 주세요.</string>

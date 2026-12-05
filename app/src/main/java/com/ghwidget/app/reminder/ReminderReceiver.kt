@@ -9,6 +9,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import com.ghwidget.app.data.DiagLog
 import com.ghwidget.app.data.Store
+import com.ghwidget.app.widget.WidgetUpdater
 import java.time.LocalDate
 
 /**
@@ -32,8 +33,12 @@ class ReminderReceiver : BroadcastReceiver() {
                 DiagLog.log(context, "잔디 알림: '오늘은 그만' 누름")
                 Reminders.schedule(context)
             }
+            Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                Reminders.schedule(context)
+                // 위젯이 이전 버전의 누름 동작을 들고 있지 않도록 새 버전으로 다시 그린다
+                WidgetUpdater.updateAll(context)
+            }
             Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED -> Reminders.schedule(context)
         }

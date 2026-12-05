@@ -6,20 +6,23 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.view.View
 import android.widget.RemoteViews
 import com.ghwidget.app.MainActivity
 import com.ghwidget.app.R
 import com.ghwidget.app.data.Store
 import com.ghwidget.app.data.ThemeMode
+import java.text.NumberFormat
 
 object WidgetUpdater {
 
     fun updateAll(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
-        val ids = manager.getAppWidgetIds(ComponentName(context, ContributionWidgetProvider::class.java))
-        ids.forEach { update(context, manager, it) }
+        ids(context, manager).forEach { update(context, manager, it) }
     }
+
+    /** 홈 화면에 놓인 이 앱의 위젯 */
+    fun ids(context: Context, manager: AppWidgetManager = AppWidgetManager.getInstance(context)): IntArray =
+        manager.getAppWidgetIds(ComponentName(context, ContributionWidgetProvider::class.java))
 
     /**
      * 위젯은 그래프가 바뀔 때만 다시 그리므로, 휴대폰 언어나 앱 언어가 바뀌면 직접 다시 그린다.
@@ -58,16 +61,22 @@ object WidgetUpdater {
             ThemeMode.DARK -> { dark = draw(true); light = dark }
         }
 
+        // 화면 읽기 프로그램용 설명: 그림에 담긴 내용(계정·기여 수)이나 안내 문구
+        val description = if (data != null) {
+            context.resources.getQuantityString(
+                R.plurals.widget_description_data, data.total, data.username, NumberFormat.getIntegerInstance().format(data.total),
+            )
+        } else {
+            message ?: context.getString(R.string.widget_label)
+        }
+
         val views = RemoteViews(context.packageName, R.layout.widget_contributions).apply {
             setImageViewBitmap(R.id.img_light, light)
             setImageViewBitmap(R.id.img_dark, dark)
-            setOnClickPendingIntent(R.id.click_header, openAppIntent(context))
-            // 로그아웃 상태면 그래프를 눌러도 새로고침 대신 로그인 화면(앱)을 연다
-            setOnClickPendingIntent(
-                R.id.click_graph,
-                if (store.accessToken == null) openAppIntent(context) else refreshIntent(context),
-            )
-            setViewVisibility(R.id.click_header, if (settings.showHeader) View.VISIBLE else View.GONE)
+            setContentDescription(R.id.img_light, description)
+            setContentDescription(R.id.img_dark, description)
+            // 어디를 눌러도 앱을 연다. 앱은 위젯에서 열렸으면 새로 받아 온다 (MainActivity.EXTRA_FROM_WIDGET)
+            setOnClickPendingIntent(android.R.id.background, openAppIntent(context))
         }
         manager.updateAppWidget(widgetId, views)
     }
@@ -81,15 +90,12 @@ object WidgetUpdater {
         return (if (w > 0) w.toFloat() else 250f) to (if (h > 0) h.toFloat() else 110f)
     }
 
+    /** 앱이 이미 떠 있으면 그 화면에 onNewIntent 로 전달된다 (CLEAR_TOP + SINGLE_TOP) */
     private fun openAppIntent(context: Context): PendingIntent = PendingIntent.getActivity(
         context, 0,
-        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
-
-    private fun refreshIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
-        context, 1,
-        Intent(context, ContributionWidgetProvider::class.java).setAction(ContributionWidgetProvider.ACTION_REFRESH),
+        Intent(context, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_FROM_WIDGET, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 }

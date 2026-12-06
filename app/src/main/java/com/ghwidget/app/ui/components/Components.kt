@@ -303,9 +303,11 @@ fun Alert(title: String, message: String, modifier: Modifier = Modifier) {
 
 // ------------------------------------------------------------------ 페이지 구조
 
-/** 다른 화면 위로 열리는 화면의 맨 윗줄: 뒤로 + 제목. 상태 표시줄 아래에 놓인다 */
+/**
+ * 다른 화면 위로 열리는 화면의 맨 윗줄: 뒤로 + 제목 (+ 오른쪽 아이콘 버튼들). 상태 표시줄 아래에 놓인다
+ */
 @Composable
-fun TopBar(title: String, onBack: () -> Unit) {
+fun TopBar(title: String, onBack: () -> Unit, actions: (@Composable RowScope.() -> Unit)? = null) {
     val c = AppTheme.colors
     Row(
         Modifier
@@ -313,7 +315,7 @@ fun TopBar(title: String, onBack: () -> Unit) {
             .windowInsetsPadding(WindowInsets.statusBars)
             .heightIn(min = 56.dp)
             // 48dp 누를 자리의 아이콘이 화면 여백(20dp)에 맞도록 살짝 당긴다
-            .padding(start = 8.dp, end = PagePadding),
+            .padding(start = 8.dp, end = if (actions != null) 8.dp else PagePadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
@@ -323,8 +325,10 @@ fun TopBar(title: String, onBack: () -> Unit) {
             title,
             style = MaterialTheme.typography.titleLarge,
             color = c.foreground,
-            modifier = Modifier.padding(start = 4.dp).semantics { heading() },
+            maxLines = 1,
+            modifier = Modifier.weight(1f).padding(start = 4.dp).semantics { heading() },
         )
+        actions?.invoke(this)
     }
 }
 

@@ -45,10 +45,16 @@
     <plurals name="graph_headline">
         <item quantity="other">최근 1년 동안 %1$s회 기여했어요</item>
     </plurals>
-    <string name="graph_hint">칸을 누르면 그날 기여 수가 보여요</string>
-    <!-- 고른 날: "12월 1일 (월) 14회" -->
-    <string name="day_summary">%1$s %2$s</string>
-    <string name="day_summary_none">%1$s 기여 없음</string>
+    <string name="graph_hint">달을 누르면 크게 볼 수 있어요</string>
+    <string name="open_month">크게 보기</string>
+    <!-- 한 달 크게 보기 -->
+    <string name="month_prev">이전 달</string>
+    <string name="month_next">다음 달</string>
+    <string name="month_total">합계</string>
+    <string name="month_active">기여한 날</string>
+    <string name="month_best">하루 최고</string>
+    <string name="month_value_count">%1$s회</string>
+    <string name="month_value_days">%1$d일</string>
     <plurals name="value_contributions">
         <item quantity="other">%1$s회</item>
     </plurals>

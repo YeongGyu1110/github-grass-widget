@@ -51,10 +51,16 @@
         <item quantity="one">%1$s contribution in the last year</item>
         <item quantity="other">%1$s contributions in the last year</item>
     </plurals>
-    <string name="graph_hint">Tap a square to see that day</string>
-    <!-- 고른 날: "14 contributions on Mon, Dec 1" -->
-    <string name="day_summary">%2$s on %1$s</string>
-    <string name="day_summary_none">No contributions on %1$s</string>
+    <string name="graph_hint">Tap a month to see it up close</string>
+    <string name="open_month">Open month</string>
+    <!-- 한 달 크게 보기 -->
+    <string name="month_prev">Previous month</string>
+    <string name="month_next">Next month</string>
+    <string name="month_total">Contributions</string>
+    <string name="month_active">Days contributed</string>
+    <string name="month_best">Best day</string>
+    <string name="month_value_count">%1$s</string>
+    <string name="month_value_days">%1$d</string>
     <plurals name="value_contributions">
         <item quantity="one">%1$s contribution</item>
         <item quantity="other">%1$s contributions</item>

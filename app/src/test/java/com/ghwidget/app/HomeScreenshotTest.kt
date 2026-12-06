@@ -2,20 +2,17 @@ package com.ghwidget.app
 
 import android.graphics.Bitmap
 import android.text.format.DateFormat
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.semantics.getOrNull
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import java.time.temporal.WeekFields
 import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.unit.dp
 import androidx.core.view.drawToBitmap
 import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.data.ContributionDay
@@ -189,23 +186,31 @@ class HomeScreenshotTest {
     @Test fun todayEmptyDark() = shoot("today_empty_dark", true,
         signedIn.copy(data = sampleData().let { d -> d.copy(days = d.days.dropLast(1) + d.days.last().copy(count = 0, level = 0)) }))
 
-    /** 1년 달력에서 이번 달 1일을 누른 화면: 고른 칸 테두리와 위의 요약 줄 */
-    @Test fun yearCalendarSelected() {
+    /**
+     * 잔디 화면의 1년 달력에서 달을 눌러 그 달을 크게 연다: 칸마다 날짜와 기여 수, 위에 요약.
+     * 뒤로 가면 잔디 화면으로 돌아온다
+     */
+    private fun shootMonth(name: String, dark: Boolean, month: YearMonth) {
         compose.setContent {
-            AppTheme(darkTheme = false) { MainScreen(signedIn.copy(widgetPlaced = true), HomeActions()) }
+            AppTheme(darkTheme = dark) { MainScreen(signedIn.copy(widgetPlaced = true), HomeActions()) }
         }
-        val month = YearMonth.now()
         val label = month.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMM")))
-        val col = (month.atDay(1).dayOfWeek.value - WeekFields.of(Locale.getDefault()).firstDayOfWeek.value + 7) % 7
         compose.onNode(SemanticsMatcher("month $label") {
             it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.startsWith("$label,") == true
-        }).performTouchInput {
-            // 달 블록 아래쪽이 6주 높이의 달력: 1일 칸의 가운데를 누른다
-            val gap = 2.dp.toPx()
-            val cell = (width - gap * 6) / 7
-            click(Offset(col * (cell + gap) + cell / 2, height - (cell * 6 + gap * 5) + cell / 2))
-        }
-        compose.onNodeWithText("칸을 누르면 그날 기여 수가 보여요").assertDoesNotExist()
-        capture("year_calendar_selected")
+        }).performClick()
+        val title = month.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "yMMMM")))
+        compose.onNodeWithText(title).assertExists()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.month_best), substring = true).assertExists()
+        capture(name)
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText(compose.activity.getString(R.string.graph_hint)).assertExists()
     }
+
+    /** 이번 달: 오늘 칸 테두리, 아직 오지 않은 날은 테두리만 */
+    @Test fun monthThisLight() = shootMonth("month_this_light", false, YearMonth.now())
+
+    @Test fun monthLastDark() = shootMonth("month_last_dark", true, YearMonth.now().minusMonths(1))
+
+    @Test @Config(qualifiers = "en-w400dp-h1700dp-xhdpi")
+    fun monthLastEnglish() = shootMonth("en_month_last_light", false, YearMonth.now().minusMonths(1))
 }

@@ -36,6 +36,7 @@ object AppIcons {
         circle(12f, 12f, 3f),
     )
     val ArrowLeft = icon("M12 19l-7-7 7-7", "M19 12H5")
+    val ChevronLeft = icon("M15 18l-6-6 6-6")
     val ChevronRight = icon("M9 18l6-6-6-6")
 
     private fun circle(cx: Float, cy: Float, r: Float) =

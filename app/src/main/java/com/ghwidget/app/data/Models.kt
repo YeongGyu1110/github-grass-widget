@@ -3,6 +3,7 @@ package com.ghwidget.app.data
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** 하루치 기여 정보. level 은 GitHub 의 0(없음)~4(가장 많음) 단계. */
 data class ContributionDay(
@@ -10,6 +11,9 @@ data class ContributionDay(
     val count: Int,
     val level: Int,
 )
+
+/** 한 달 요약: 합계, 기여한 날 수, 하루에 가장 많이 한 기여 수 */
+data class MonthStats(val total: Int, val activeDays: Int, val bestDay: Int)
 
 data class ContributionData(
     val username: String,
@@ -47,6 +51,15 @@ data class ContributionData(
             prev = day.date
         }
         return best
+    }
+
+    /** 한 달 요약. 아직 오지 않은 날은 세지 않는다 */
+    fun monthStats(month: YearMonth, today: LocalDate): MonthStats {
+        val counts = (1..month.lengthOfMonth())
+            .map(month::atDay)
+            .filter { !it.isAfter(today) }
+            .map { byDate[it]?.count ?: 0 }
+        return MonthStats(total = counts.sum(), activeDays = counts.count { it > 0 }, bestDay = counts.maxOrNull() ?: 0)
     }
 
     fun toJson(): String = JSONObject().apply {

@@ -1,6 +1,5 @@
 package com.ghwidget.app.ui
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +19,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,9 +42,9 @@ import com.ghwidget.app.ui.theme.AppTheme
 import com.ghwidget.app.ui.theme.TABULAR
 import com.ghwidget.app.widget.Palette
 import java.text.NumberFormat
-import java.time.format.DateTimeFormatter
 import java.time.LocalDate
-import java.util.Locale
+import java.time.YearMonth
+import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -64,11 +60,17 @@ import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DashboardScreen(state: HomeState, actions: HomeActions, onOpenSettings: () -> Unit) {
+fun DashboardScreen(
+    state: HomeState,
+    actions: HomeActions,
+    scrollState: ScrollState,
+    onOpenSettings: () -> Unit,
+    onOpenMonth: (YearMonth) -> Unit,
+) {
     val c = AppTheme.colors
     val account = state.account as? Account.SignedIn
     PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = actions.onRefresh) {
-        ScrollPage {
+        ScrollPage(scrollState = scrollState) {
             // 계정 + 동기화 상태 + 설정
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Avatar(account?.login, state.avatar, size = 40.dp)
@@ -102,7 +104,7 @@ fun DashboardScreen(state: HomeState, actions: HomeActions, onOpenSettings: () -
             when {
                 data != null && data.days.isNotEmpty() -> {
                     if (state.error != null) Alert(stringResource(R.string.sync_failed), state.error)
-                    Dashboard(data, state)
+                    Dashboard(data, state, onOpenMonth)
                 }
                 // 첫 동기화가 실패했으면 "불러오는 중"을 띄워 두지 않고 이유와 다시 시도 버튼을 보여준다
                 state.error != null && !state.refreshing -> FirstSyncFailed(state.error, actions.onRefresh)
@@ -117,7 +119,7 @@ fun DashboardScreen(state: HomeState, actions: HomeActions, onOpenSettings: () -
  * 이 앱의 일은 위젯과 연속 기록 알림이라, 열자마자 오늘 칸을 채웠는지부터 보이게 한다.
  */
 @Composable
-private fun Dashboard(data: ContributionData, state: HomeState) {
+private fun Dashboard(data: ContributionData, state: HomeState, onOpenMonth: (YearMonth) -> Unit) {
     val c = AppTheme.colors
     val levels = Palette.of(PaletteId.GREEN, dark = c.isDark).levels
     // 자정까지 남은 시간을 보여주므로 1분마다 다시 그린다
@@ -137,7 +139,7 @@ private fun Dashboard(data: ContributionData, state: HomeState) {
             WeekStrip(data, levels, today)
         }
         Spacer(Modifier.height(44.dp))
-        YearSection(data, levels, today)
+        YearSection(data, levels, today, onOpenMonth)
     }
 }
 
@@ -208,13 +210,9 @@ private fun TodayStatus(data: ContributionData, today: LocalDate, now: LocalDate
 
 /** 최근 1년: 제목, 고른 날(또는 안내)과 범례, 달마다 작은 달력 */
 @Composable
-private fun YearSection(data: ContributionData, levels: IntArray, today: LocalDate) {
+private fun YearSection(data: ContributionData, levels: IntArray, today: LocalDate, onOpenMonth: (YearMonth) -> Unit) {
     val c = AppTheme.colors
     val nf = remember { NumberFormat.getIntegerInstance() }
-    var selected by rememberSaveable(data.fetchedAt) { mutableStateOf<String?>(null) }
-    val selectedDate = selected?.let(LocalDate::parse)
-    // 날짜는 언어에 맞는 형식 (한국어: 12월 1일 (월), 영어: Mon, Dec 1)
-    val dayFormat = remember { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMdEEE")) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -225,22 +223,16 @@ private fun YearSection(data: ContributionData, levels: IntArray, today: LocalDa
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                selectedDate?.let { date ->
-                    val count = data.byDate[date]?.count ?: 0
-                    if (count == 0) stringResource(R.string.day_summary_none, date.format(dayFormat))
-                    else stringResource(R.string.day_summary, date.format(dayFormat), pluralResource(R.plurals.value_contributions, count, nf.format(count)))
-                } ?: stringResource(R.string.graph_hint),
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR),
-                color = if (selectedDate != null) c.foreground else c.mutedForeground,
-                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                stringResource(R.string.graph_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = c.mutedForeground,
+                modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(12.dp))
             HeatmapLegend(levels)
         }
         Spacer(Modifier.height(4.dp))
-        YearCalendar(data, levels, today, selectedDate) { date ->
-            selected = if (date == selectedDate) null else date.toString()
-        }
+        YearCalendar(data, levels, today, onOpenMonth)
     }
 }
 

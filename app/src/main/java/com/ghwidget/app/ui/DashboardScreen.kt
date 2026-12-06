@@ -65,7 +65,7 @@ fun DashboardScreen(
     actions: HomeActions,
     scrollState: ScrollState,
     onOpenSettings: () -> Unit,
-    onOpenMonth: (YearMonth) -> Unit,
+    monthLink: MonthLink,
 ) {
     val c = AppTheme.colors
     val account = state.account as? Account.SignedIn
@@ -104,7 +104,7 @@ fun DashboardScreen(
             when {
                 data != null && data.days.isNotEmpty() -> {
                     if (state.error != null) Alert(stringResource(R.string.sync_failed), state.error)
-                    Dashboard(data, state, onOpenMonth)
+                    Dashboard(data, state, monthLink)
                 }
                 // 첫 동기화가 실패했으면 "불러오는 중"을 띄워 두지 않고 이유와 다시 시도 버튼을 보여준다
                 state.error != null && !state.refreshing -> FirstSyncFailed(state.error, actions.onRefresh)
@@ -119,7 +119,7 @@ fun DashboardScreen(
  * 이 앱의 일은 위젯과 연속 기록 알림이라, 열자마자 오늘 칸을 채웠는지부터 보이게 한다.
  */
 @Composable
-private fun Dashboard(data: ContributionData, state: HomeState, onOpenMonth: (YearMonth) -> Unit) {
+private fun Dashboard(data: ContributionData, state: HomeState, monthLink: MonthLink) {
     val c = AppTheme.colors
     val levels = Palette.of(PaletteId.GREEN, dark = c.isDark).levels
     // 자정까지 남은 시간을 보여주므로 1분마다 다시 그린다
@@ -139,7 +139,7 @@ private fun Dashboard(data: ContributionData, state: HomeState, onOpenMonth: (Ye
             WeekStrip(data, levels, today)
         }
         Spacer(Modifier.height(44.dp))
-        YearSection(data, levels, today, onOpenMonth)
+        YearSection(data, levels, today, monthLink)
     }
 }
 
@@ -210,7 +210,7 @@ private fun TodayStatus(data: ContributionData, today: LocalDate, now: LocalDate
 
 /** 최근 1년: 제목, 고른 날(또는 안내)과 범례, 달마다 작은 달력 */
 @Composable
-private fun YearSection(data: ContributionData, levels: IntArray, today: LocalDate, onOpenMonth: (YearMonth) -> Unit) {
+private fun YearSection(data: ContributionData, levels: IntArray, today: LocalDate, monthLink: MonthLink) {
     val c = AppTheme.colors
     val nf = remember { NumberFormat.getIntegerInstance() }
 
@@ -232,7 +232,7 @@ private fun YearSection(data: ContributionData, levels: IntArray, today: LocalDa
             HeatmapLegend(levels)
         }
         Spacer(Modifier.height(4.dp))
-        YearCalendar(data, levels, today, onOpenMonth)
+        YearCalendar(data, levels, today, monthLink)
     }
 }
 

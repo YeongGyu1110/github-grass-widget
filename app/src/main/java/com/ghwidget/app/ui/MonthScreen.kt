@@ -88,7 +88,8 @@ fun MonthScreen(data: ContributionData, month: YearMonth, onMonthChange: (YearMo
     Column(Modifier.fillMaxSize().background(c.background)) {
         TopBar(months[pager.currentPage].format(titleFormat), onBack)
         HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.Top) { page ->
-            MonthPage(data, months[page], levels, today)
+            // 지금 보이는 달의 달력만 잔디 화면의 그 달 블록과 이어진다 (돌아갈 때 그 블록으로 줄어든다)
+            MonthPage(data, months[page], levels, today, current = page == pager.currentPage)
         }
         MonthNav(
             prev = months.getOrNull(pager.currentPage - 1),
@@ -138,7 +139,7 @@ private fun MonthNav(prev: YearMonth?, next: YearMonth?, onGo: (YearMonth) -> Un
 }
 
 @Composable
-private fun MonthPage(data: ContributionData, month: YearMonth, levels: IntArray, today: LocalDate) {
+private fun MonthPage(data: ContributionData, month: YearMonth, levels: IntArray, today: LocalDate, current: Boolean) {
     val nf = remember { NumberFormat.getIntegerInstance() }
     val stats = remember(data, month, today) { data.monthStats(month, today) }
     Column(
@@ -153,7 +154,7 @@ private fun MonthPage(data: ContributionData, month: YearMonth, levels: IntArray
             Stat(stringResource(R.string.month_best), stringResource(R.string.month_value_count, nf.format(stats.bestDay)), Modifier.weight(1f))
         }
         Spacer(Modifier.height(32.dp))
-        MonthGrid(data, month, levels, today)
+        MonthGrid(data, month, levels, today, Modifier.sharedMonth(enabled = current))
         Spacer(Modifier.height(16.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { HeatmapLegend(levels) }
     }
@@ -171,7 +172,7 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 
 /** 요일 머리글 + 한 달 칸들 (그 지역의 한 주 첫날부터) */
 @Composable
-private fun MonthGrid(data: ContributionData, month: YearMonth, levels: IntArray, today: LocalDate) {
+private fun MonthGrid(data: ContributionData, month: YearMonth, levels: IntArray, today: LocalDate, modifier: Modifier = Modifier) {
     val c = AppTheme.colors
     val locale = Locale.getDefault()
     val firstDay = remember { WeekFields.of(locale).firstDayOfWeek }
@@ -181,7 +182,7 @@ private fun MonthGrid(data: ContributionData, month: YearMonth, levels: IntArray
     val offset = (month.atDay(1).dayOfWeek.value - firstDay.value + 7) % 7
     val weeks = (offset + month.lengthOfMonth() + 6) / 7
 
-    Column(verticalArrangement = Arrangement.spacedBy(GRID_GAP)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(GRID_GAP)) {
         // 칸마다 요일까지 읽어 주므로 머리글은 화면 읽기에서 뺀다
         Row(Modifier.padding(bottom = 4.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(GRID_GAP)) {
             for (i in 0..6) {

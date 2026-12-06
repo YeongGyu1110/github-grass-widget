@@ -1,6 +1,17 @@
 package com.ghwidget.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,21 +27,39 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ghwidget.app.ui.components.PagePadding
 import com.ghwidget.app.ui.theme.AppTheme
 import java.time.YearMonth
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
+
+/** 설정 밖의 두 화면. 한 달 화면은 잔디 화면 위로 열린다 */
+private enum class Screen { DASHBOARD, MONTH }
+
+/** 화면이 바뀔 때: 나가는 화면은 빨리 흐려지고 들어오는 화면은 조금 늦게 나타난다 (달력은 따로 이어진다) */
+private const val FADE_OUT_MS = 150
+private const val FADE_IN_MS = 220
 
 /**
  * 로그인 전에는 소개·로그인 화면. 로그인 후에는 잔디 화면 하나이고, 그 위에 설정(오른쪽 위 버튼)이나
  * 한 달 크게 보기(1년 달력에서 달을 누름)를 연다. 뒤로 가면 잔디 화면의 보던 자리로 돌아온다.
  * 위젯 모양은 앱이 아니라 홈 화면의 위젯 설정(WidgetConfigActivity)에서 바꾼다.
+ *
+ * 한 달 화면은 누른 달 블록이 커지며 열리고, 돌아갈 때는 마지막으로 본 달의 블록으로 줄어든 뒤
+ * 그 블록을 잠깐 밝혀 어디로 돌아왔는지 보여준다. 뒤로 가는 제스처를 하는 동안에도 손을 따라 줄어든다.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun MainScreen(state: HomeState, actions: HomeActions, startInSettings: Boolean = false) {
     if (state.account !is Account.SignedIn) {
@@ -38,27 +67,100 @@ fun MainScreen(state: HomeState, actions: HomeActions, startInSettings: Boolean 
         return
     }
     var settingsOpen by rememberSaveable { mutableStateOf(startInSettings) }
-    var openMonth by rememberSaveable { mutableStateOf<String?>(null) }
+    var screen by rememberSaveable { mutableStateOf(Screen.DASHBOARD) }
+    // 열려 있는 달, 닫은 뒤에는 마지막으로 본 달 (잔디 화면에서 그 블록으로 돌아가 밝힌다)
+    var month by rememberSaveable { mutableStateOf<String?>(null) }
+    // 한 달 화면에서 막 돌아왔음: 그 달 블록을 보이는 자리로 가져와 잠깐 밝힌다
+    var returned by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = settingsOpen) { settingsOpen = false }
-    BackHandler(enabled = openMonth != null) { openMonth = null }
     // 잔디 화면은 다른 화면을 여는 동안 사라지므로 스크롤 위치를 여기서 들고 있는다
     val dashboardScroll = rememberScrollState()
     val data = state.data
 
+    fun closeMonth() {
+        returned = true
+        screen = Screen.DASHBOARD
+    }
+    // 데이터가 사라졌으면 (로그아웃 등) 한 달 화면을 닫는다
+    LaunchedEffect(data == null) { if (data == null) screen = Screen.DASHBOARD }
+
+    // 뒤로 가는 제스처: 손을 따라 한 달 화면이 블록 쪽으로 줄어들고, 놓으면 끝까지, 취소하면 제자리로
+    val transitionState = remember { SeekableTransitionState(screen) }
+    var backProgress by remember { mutableFloatStateOf(0f) }
+    var inPredictiveBack by remember { mutableStateOf(false) }
+    PredictiveBackHandler(enabled = !settingsOpen && screen == Screen.MONTH) { events ->
+        try {
+            backProgress = 0f
+            inPredictiveBack = true
+            events.collect { backProgress = it.progress }
+            inPredictiveBack = false
+            closeMonth()
+        } catch (e: CancellationException) {
+            inPredictiveBack = false
+            throw e
+        }
+    }
+    if (inPredictiveBack) {
+        LaunchedEffect(backProgress) { transitionState.seekTo(backProgress, Screen.DASHBOARD) }
+    } else {
+        LaunchedEffect(screen) {
+            if (transitionState.currentState != screen) {
+                transitionState.animateTo(screen)
+            } else if (transitionState.fraction > 0f) {
+                // 제스처를 취소했다: 당긴 만큼 되감은 뒤 원래 화면으로 고정
+                val from = transitionState.fraction
+                animate(from, 0f, animationSpec = tween((from * FADE_IN_MS).toInt())) { value, _ ->
+                    launch { if (value > 0f) transitionState.seekTo(value) }
+                }
+                transitionState.snapTo(screen)
+            }
+        }
+    }
+    val transition = rememberTransition(transitionState, label = "screen")
+    val linkCalendars = LocalSharedElementsEnabled.current
+
     Box(Modifier.fillMaxSize().background(AppTheme.colors.background)) {
-        when {
-            settingsOpen -> SettingsScreen(state, actions, onBack = { settingsOpen = false })
-            openMonth != null && data != null -> MonthScreen(
-                data,
-                YearMonth.parse(openMonth),
-                onMonthChange = { openMonth = it.toString() },
-                onBack = { openMonth = null },
-            )
-            else -> DashboardScreen(
-                state, actions, dashboardScroll,
-                onOpenSettings = { settingsOpen = true },
-                onOpenMonth = { openMonth = it.toString() },
-            )
+        if (settingsOpen) {
+            SettingsScreen(state, actions, onBack = { settingsOpen = false })
+            return@Box
+        }
+        SharedTransitionLayout(Modifier.fillMaxSize()) {
+            transition.AnimatedContent(
+                transitionSpec = {
+                    fadeIn(tween(FADE_IN_MS, delayMillis = FADE_OUT_MS / 2)) togetherWith fadeOut(tween(FADE_OUT_MS))
+                },
+                contentAlignment = Alignment.TopStart,
+            ) { target ->
+                CompositionLocalProvider(
+                    LocalSharedTransitionScope provides this@SharedTransitionLayout.takeIf { linkCalendars },
+                    LocalScreenAnimationScope provides this,
+                ) {
+                    val open = month?.let(YearMonth::parse)
+                    when {
+                        target == Screen.MONTH && data != null && open != null -> MonthScreen(
+                            data,
+                            open,
+                            onMonthChange = { month = it.toString() },
+                            onBack = ::closeMonth,
+                        )
+                        target == Screen.MONTH -> Box(Modifier.fillMaxSize())
+                        else -> DashboardScreen(
+                            state, actions, dashboardScroll,
+                            onOpenSettings = { settingsOpen = true },
+                            monthLink = MonthLink(
+                                linked = open,
+                                highlight = open.takeIf { returned },
+                                onHighlightShown = { returned = false },
+                                onOpen = {
+                                    month = it.toString()
+                                    returned = false
+                                    screen = Screen.MONTH
+                                },
+                            ),
+                        )
+                    }
+                }
+            }
         }
     }
 }

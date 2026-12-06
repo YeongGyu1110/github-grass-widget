@@ -2,6 +2,8 @@ package com.ghwidget.app
 
 import android.graphics.Bitmap
 import android.text.format.DateFormat
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.performClick
@@ -24,6 +26,7 @@ import com.ghwidget.app.ui.Account
 import com.ghwidget.app.ui.HomeActions
 import com.ghwidget.app.ui.MainScreen
 import com.ghwidget.app.ui.HomeState
+import com.ghwidget.app.ui.LocalSharedElementsEnabled
 import com.ghwidget.app.ui.WidgetSettingsScreen
 import com.ghwidget.app.ui.theme.AppTheme
 import org.junit.Rule
@@ -62,9 +65,20 @@ class HomeScreenshotTest {
 
     private fun shoot(name: String, dark: Boolean, state: HomeState, inSettings: Boolean = false) {
         compose.setContent {
-            AppTheme(darkTheme = dark) { MainScreen(state, HomeActions(), startInSettings = inSettings) }
+            AppScreen(dark) { MainScreen(state, HomeActions(), startInSettings = inSettings) }
         }
         capture(name)
+    }
+
+    /**
+     * 앱 화면 그대로. 다만 화면 전환에서 달력을 잇는 자리는 그래픽 레이어로 그려져
+     * 소프트웨어 캔버스(drawToBitmap)가 그리지 못하므로 끈다
+     */
+    @Composable
+    private fun AppScreen(dark: Boolean, content: @Composable () -> Unit) {
+        CompositionLocalProvider(LocalSharedElementsEnabled provides false) {
+            AppTheme(darkTheme = dark, content = content)
+        }
     }
 
     /** 홈 화면에서 위젯을 길게 눌러 여는 위젯 설정 (위젯 크기 widthDp x heightDp) */
@@ -192,7 +206,7 @@ class HomeScreenshotTest {
      */
     private fun shootMonth(name: String, dark: Boolean, month: YearMonth) {
         compose.setContent {
-            AppTheme(darkTheme = dark) { MainScreen(signedIn.copy(widgetPlaced = true), HomeActions()) }
+            AppScreen(dark) { MainScreen(signedIn.copy(widgetPlaced = true), HomeActions()) }
         }
         val label = month.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMM")))
         compose.onNode(SemanticsMatcher("month $label") {

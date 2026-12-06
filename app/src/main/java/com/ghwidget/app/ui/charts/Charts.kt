@@ -1,9 +1,14 @@
 package com.ghwidget.app.ui.charts
 
 import android.text.format.DateFormat
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -19,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -44,7 +50,9 @@ import androidx.compose.ui.unit.offset
 import androidx.compose.foundation.layout.padding
 import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.R
+import com.ghwidget.app.ui.MonthLink
 import com.ghwidget.app.ui.pluralResource
+import com.ghwidget.app.ui.sharedMonth
 import com.ghwidget.app.ui.theme.AppTheme
 import com.ghwidget.app.ui.theme.Radius
 import com.ghwidget.app.ui.theme.TABULAR
@@ -55,6 +63,7 @@ import java.time.LocalDate
 import java.time.temporal.WeekFields
 import java.time.YearMonth
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** 잔디 칸 모서리: 칸 크기의 20% (GitHub 잔디와 같은 비율) */
 internal const val CELL_RADIUS = 0.2f
@@ -144,6 +153,10 @@ internal fun Modifier.cellOutline(color: Color): Modifier = drawBehind {
     drawCellOutline(color, Offset.Zero, size, CornerRadius(size.minDimension * CELL_RADIUS))
 }
 
+/** 돌아온 달 블록을 밝혀 두는 시간과 사라지는 시간 */
+private const val HIGHLIGHT_HOLD_MS = 450L
+private const val HIGHLIGHT_FADE_MS = 700
+
 /** 달 블록의 누르는 자리: 달력 둘레로 이만큼 넓혀 물결이 글자·칸에 딱 붙지 않게 */
 private val BLOCK_PAD = 6.dp
 
@@ -165,7 +178,7 @@ fun YearCalendar(
     data: ContributionData,
     levels: IntArray,
     today: LocalDate,
-    onOpenMonth: (YearMonth) -> Unit,
+    link: MonthLink,
 ) {
     val thisMonth = YearMonth.from(today)
     val months = remember(thisMonth) { (11 downTo 0).map { thisMonth.minusMonths(it.toLong()) } }
@@ -182,15 +195,19 @@ fun YearCalendar(
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp - BLOCK_PAD * 2)) {
                 row.forEach { ym ->
                     MonthBlock(
-                        Modifier.weight(1f), ym, ym.format(monthFormat), totals[ym] ?: 0, ym == best,
+                        Modifier.weight(1f).sharedMonth(enabled = ym == link.linked),
+                        ym, ym.format(monthFormat), totals[ym] ?: 0, ym == best,
                         data, levels, today, firstDay,
-                    ) { onOpenMonth(ym) }
+                        highlight = ym == link.highlight,
+                        onHighlightShown = link.onHighlightShown,
+                    ) { link.onOpen(ym) }
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MonthBlock(
     modifier: Modifier,
@@ -202,15 +219,32 @@ private fun MonthBlock(
     levels: IntArray,
     today: LocalDate,
     firstDay: java.time.DayOfWeek,
+    /** 한 달 화면에서 막 돌아온 달: 보이는 자리로 가져와 잠깐 밝힌다 */
+    highlight: Boolean,
+    onHighlightShown: () -> Unit,
     onOpen: () -> Unit,
 ) {
     val c = AppTheme.colors
     val nf = remember { NumberFormat.getIntegerInstance() }
     val totalText = nf.format(total)
     val spoken = pluralResource(R.plurals.value_contributions, total, totalText)
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val glow = remember { Animatable(0f) }
+    if (highlight) {
+        LaunchedEffect(Unit) {
+            // 다른 달로 넘겨 보고 돌아왔으면 그 달이 화면 밖일 수 있다
+            bringIntoView.bringIntoView()
+            glow.snapTo(1f)
+            delay(HIGHLIGHT_HOLD_MS)
+            glow.animateTo(0f, tween(HIGHLIGHT_FADE_MS))
+            onHighlightShown()
+        }
+    }
     Column(
         modifier
+            .bringIntoViewRequester(bringIntoView)
             .clip(Radius.control)
+            .drawBehind { if (glow.value > 0f) drawRect(c.border.copy(alpha = glow.value * 0.6f)) }
             .clickable(onClickLabel = stringResource(R.string.open_month), role = Role.Button, onClick = onOpen)
             .semantics { contentDescription = "$label, $spoken" }
             .padding(BLOCK_PAD),

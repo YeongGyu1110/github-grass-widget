@@ -53,6 +53,16 @@ class ContributionWidgetProvider : AppWidgetProvider() {
         WidgetUpdater.update(context, manager, id)
     }
 
+    override fun onDeleted(context: Context, ids: IntArray) {
+        val store = Store(context)
+        ids.forEach(store::deleteWidgetStyle)
+    }
+
+    override fun onRestored(context: Context, oldIds: IntArray, newIds: IntArray) {
+        val store = Store(context)
+        oldIds.zip(newIds).forEach { (old, new) -> store.moveWidgetStyle(old, new) }
+    }
+
     override fun onEnabled(context: Context) = Refresh.ensurePeriodic(context)
 
     override fun onDisabled(context: Context) = Refresh.cancelAll(context)

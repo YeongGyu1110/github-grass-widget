@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ghwidget.app.R
+import com.ghwidget.app.data.WidgetStyle
 import com.ghwidget.app.ui.components.Alert
 import com.ghwidget.app.ui.components.AppButton
 import com.ghwidget.app.ui.components.AppIcons
@@ -68,7 +69,7 @@ fun OnboardingScreen(state: HomeState, actions: HomeActions) {
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.onboarding_body), style = MaterialTheme.typography.bodyLarge, color = c.mutedForeground)
             Spacer(Modifier.height(32.dp))
-            WidgetStage(state.settings, sample, null, state.systemDark, reserveLargest = false)
+            WidgetStage(WidgetStyle(), sample)
         }
 
         // 아래 고정 영역

@@ -8,23 +8,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.drawToBitmap
 import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.data.ContributionDay
-import com.ghwidget.app.data.DiagLog
 import com.ghwidget.app.data.GitHubAuth
 import com.ghwidget.app.widget.Palette
 import com.ghwidget.app.data.PaletteId
 import com.ghwidget.app.data.Settings
+import com.ghwidget.app.data.WidgetStyle
 import com.ghwidget.app.ui.Account
 import com.ghwidget.app.ui.charts.ContributionHeatmap
 import com.ghwidget.app.ui.HomeActions
 import com.ghwidget.app.ui.MainScreen
-import com.ghwidget.app.ui.Tab
 import com.ghwidget.app.ui.HomeState
+import com.ghwidget.app.ui.WidgetSettingsScreen
 import com.ghwidget.app.ui.theme.AppTheme
 import org.junit.Rule
 import org.junit.Test
@@ -60,12 +57,18 @@ class HomeScreenshotTest {
         return ContributionData("octocat", days, days.sumOf { it.count }, System.currentTimeMillis() - 4 * 60_000)
     }
 
-    /** clicks: 찍기 전에 차례로 누를 글자 (설정 세부 화면으로 들어갈 때) */
-    private fun shoot(name: String, dark: Boolean, state: HomeState, tab: Tab = Tab.Dashboard, vararg clicks: String) {
+    private fun shoot(name: String, dark: Boolean, state: HomeState, inSettings: Boolean = false) {
         compose.setContent {
-            AppTheme(darkTheme = dark) { MainScreen(state.copy(systemDark = dark), HomeActions(), initialTab = tab) }
+            AppTheme(darkTheme = dark) { MainScreen(state, HomeActions(), startInSettings = inSettings) }
         }
-        clicks.forEach { compose.onNodeWithText(it).performScrollTo().performClick() }
+        capture(name)
+    }
+
+    /** 홈 화면에서 위젯을 길게 눌러 여는 위젯 설정 (위젯 크기 widthDp x heightDp) */
+    private fun shootWidgetSettings(name: String, dark: Boolean, style: WidgetStyle = WidgetStyle(), widthDp: Float = 340f, heightDp: Float = 160f) {
+        compose.setContent {
+            AppTheme(darkTheme = dark) { WidgetSettingsScreen(style, sampleData(), widthDp, heightDp, {}, {}) }
+        }
         capture(name)
     }
 
@@ -82,8 +85,7 @@ class HomeScreenshotTest {
         data = null,
         error = null,
         refreshing = false,
-        versionName = "v2.0.0",
-        languageSupported = true,
+        versionName = "2.0.0",
     )
 
     @Test fun signedInLight() = shoot("signed_in_light", false,
@@ -100,17 +102,25 @@ class HomeScreenshotTest {
     @Test fun errorLight() = shoot("error_light", false,
         base.copy(account = Account.SignedIn("octocat"), data = sampleData(), error = "GitHub 서버 오류 (HTTP 502)"))
 
-    @Test fun widgetTabLight() = shoot("widget_light", false,
-        base.copy(account = Account.SignedIn("octocat"), data = sampleData()), Tab.Widget)
+    /** 위젯이 이미 홈 화면에 있으면 위젯 이야기가 하나도 없다 */
+    @Test fun signedInWidgetPlaced() = shoot("signed_in_widget_placed", false,
+        base.copy(account = Account.SignedIn("octocat"), data = sampleData(), widgetPlaced = true))
 
-    @Test fun widgetTabDark() = shoot("widget_dark", true,
-        base.copy(account = Account.SignedIn("octocat"), data = sampleData()), Tab.Widget)
+    @Test fun widgetSettingsLight() = shootWidgetSettings("widget_settings_light", false)
+
+    @Test fun widgetSettingsDark() = shootWidgetSettings("widget_settings_dark", true,
+        WidgetStyle(palette = PaletteId.BLUE, bgOpacity = 70))
+
+    /** 작은 위젯(2x1)은 실제 크기 그대로, 큰 위젯(4x4)은 미리보기 높이에 맞춰 줄인다 */
+    @Test fun widgetSettingsSmall() = shootWidgetSettings("widget_settings_2x1", false, widthDp = 170f, heightDp = 80f)
+
+    @Test fun widgetSettingsTall() = shootWidgetSettings("widget_settings_4x4", false, widthDp = 340f, heightDp = 340f)
 
     @Test fun settingsTabLight() = shoot("settings_light", false,
-        base.copy(account = Account.SignedIn("octocat"), data = sampleData()), Tab.Settings)
+        base.copy(account = Account.SignedIn("octocat"), data = sampleData()), inSettings = true)
 
     @Test fun settingsTabDark() = shoot("settings_dark", true,
-        base.copy(account = Account.SignedIn("octocat"), data = sampleData()), Tab.Settings)
+        base.copy(account = Account.SignedIn("octocat"), data = sampleData()), inSettings = true)
 
     @Test fun settingsReminderLight() = shoot("settings_reminder_light", false,
         base.copy(
@@ -118,14 +128,14 @@ class HomeScreenshotTest {
             settings = Settings(reminderEnabled = true, reminderStartHour = 21, reminderIntervalMin = 30),
             reminderNextAt = System.currentTimeMillis() + 3_600_000L,
         ),
-        Tab.Settings,
+        inSettings = true,
     )
 
     private val signedIn get() = base.copy(account = Account.SignedIn("octocat"), data = sampleData())
 
     /** 잔디 알림을 켰는데 알림 권한이 꺼져 있으면 안내와 설정 열기 버튼 */
     @Test fun settingsNotificationsOff() = shoot("settings_notifications_off", false,
-        signedIn.copy(settings = Settings(reminderEnabled = true), notificationsAllowed = false), Tab.Settings)
+        signedIn.copy(settings = Settings(reminderEnabled = true), notificationsAllowed = false), inSettings = true)
 
     /** 첫 동기화가 실패하면 스피너 대신 이유와 다시 시도 버튼 */
     @Test fun firstSyncFailedLight() = shoot("first_sync_failed_light", false,
@@ -148,8 +158,7 @@ class HomeScreenshotTest {
         base.copy(account = Account.Pending(GitHubAuth.DeviceCode("dc", "6AEC-C38C", "https://github.com/login/device", 5, Long.MAX_VALUE))))
 
     @Test @Config(qualifiers = "en-w400dp-h1700dp-xhdpi")
-    fun widgetTabEnglish() = shoot("en_widget_light", false,
-        base.copy(account = Account.SignedIn("octocat"), data = sampleData()), Tab.Widget)
+    fun widgetSettingsEnglish() = shootWidgetSettings("en_widget_settings_light", false)
 
     @Test @Config(qualifiers = "en-w400dp-h1700dp-xhdpi")
     fun settingsReminderEnglish() = shoot("en_settings_reminder_light", false,
@@ -158,7 +167,7 @@ class HomeScreenshotTest {
             settings = Settings(reminderEnabled = true, reminderStartHour = 21, reminderIntervalMin = 30),
             reminderNextAt = System.currentTimeMillis() + 3_600_000L,
         ),
-        Tab.Settings,
+        inSettings = true,
     )
 
     @Test fun loadingLight() = shoot("loading_light", false, base.copy(account = Account.SignedIn("octocat"), refreshing = true))
@@ -175,39 +184,4 @@ class HomeScreenshotTest {
         }
         capture("heatmap_selected_this_week")
     }
-
-    private val sampleLog = listOf(
-        "10-24 14:33:37  동기화 성공 (변화 없음)",
-        "10-24 14:33:36  동기화 시작: 앱 열기 (데이터 오래됨/지난 실패) (시도 1, 네트워크: Wi-Fi)",
-        "10-24 14:33:36  앱 화면 열림",
-        "10-24 12:10:05  동기화 실패: 인터넷에 연결할 수 없어 GitHub 주소를 찾지 못했습니다 [UnknownHostException: api.github.com] → 잠시 뒤 재시도",
-        "10-24 10:48:38  토큰 갱신 성공 → 다음 만료 10-24 18:48",
-        "10-24 10:48:38  토큰 갱신 시도 (만료됨: 10-24 09:01)",
-        "10-24 10:48:38  동기화 시작: 주기 갱신 (시도 1, 네트워크: Wi-Fi)",
-        "10-23 22:07:00  잔디 알림 예약: 내일 21:00 (오늘은 건너뜀)",
-        "10-23 22:07:00  잔디 알림 켬",
-    ).map(DiagLog::parse)
-
-    /** 설정 → 진단 기록으로 들어가 chips 를 차례로 누른 화면 */
-    private fun openDiagnostics(name: String, vararg chips: String) {
-        compose.setContent {
-            AppTheme(darkTheme = false) {
-                MainScreen(
-                    base.copy(account = Account.SignedIn("octocat"), data = sampleData()),
-                    HomeActions(loadDiagnostics = { sampleLog }),
-                    initialTab = Tab.Settings,
-                )
-            }
-        }
-        compose.onNodeWithText("진단 기록").performScrollTo().performClick()
-        chips.forEach { compose.onNodeWithText(it).performClick() }
-        capture(name)
-    }
-
-    @Test fun diagnosticsAll() = openDiagnostics("diagnostics_all")
-
-    @Test fun diagnosticsFiltered() = openDiagnostics("diagnostics_filtered", "동기화", "오류만")
-
-    // 네 종류를 다 골라도 "전체"로 바뀌지 않고 고른 상태가 그대로 남아야 한다
-    @Test fun diagnosticsAllKinds() = openDiagnostics("diagnostics_all_kinds", "동기화", "로그인·토큰", "잔디 알림", "앱")
 }

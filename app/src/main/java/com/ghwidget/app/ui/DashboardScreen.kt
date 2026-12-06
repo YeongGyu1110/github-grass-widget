@@ -6,11 +6,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
@@ -31,6 +35,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.ghwidget.app.data.ContributionData
+import com.ghwidget.app.data.PaletteId
 import com.ghwidget.app.data.insights
 import com.ghwidget.app.R
 import com.ghwidget.app.ui.charts.ContributionHeatmap
@@ -40,6 +45,7 @@ import com.ghwidget.app.ui.charts.WeekdayBars
 import com.ghwidget.app.ui.components.Alert
 import com.ghwidget.app.ui.components.AppButton
 import com.ghwidget.app.ui.components.AppDivider
+import com.ghwidget.app.ui.components.AppIcons
 import com.ghwidget.app.ui.components.ButtonVariant
 import com.ghwidget.app.ui.components.SectionTitle
 import com.ghwidget.app.ui.components.Spinner
@@ -53,13 +59,13 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DashboardTab(state: HomeState, actions: HomeActions) {
+fun DashboardScreen(state: HomeState, actions: HomeActions, onOpenSettings: () -> Unit) {
     val c = AppTheme.colors
     val account = state.account as? Account.SignedIn
     PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = actions.onRefresh) {
-        TabPage {
-            // 계정 + 동기화 상태
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
+        ScrollPage {
+            // 계정 + 동기화 상태 + 설정
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Avatar(account?.login, state.avatar, size = 40.dp)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(
@@ -78,13 +84,20 @@ fun DashboardTab(state: HomeState, actions: HomeActions) {
                         color = c.mutedForeground,
                     )
                 }
+                // 48dp 누를 자리의 아이콘이 화면 오른쪽 여백에 맞도록 살짝 민다
+                IconButton(onClick = onOpenSettings, modifier = Modifier.offset(x = 12.dp)) {
+                    Icon(AppIcons.Settings, stringResource(R.string.settings_title), tint = c.foreground, modifier = Modifier.size(24.dp))
+                }
             }
+
+            // 이 앱은 위젯이 본체라, 홈 화면에 아직 없을 때만 놓는 방법을 알려 준다 (놓고 나면 사라진다)
+            if (!state.widgetPlaced) AddWidget(state.canPinWidget, actions.onPinWidget)
 
             val data = state.data
             when {
                 data != null && data.days.isNotEmpty() -> {
                     if (state.error != null) Alert(stringResource(R.string.sync_failed), state.error)
-                    Dashboard(data, state)
+                    Dashboard(data)
                 }
                 // 첫 동기화가 실패했으면 "불러오는 중"을 띄워 두지 않고 이유와 다시 시도 버튼을 보여준다
                 state.error != null && !state.refreshing -> FirstSyncFailed(state.error, actions.onRefresh)
@@ -95,11 +108,11 @@ fun DashboardTab(state: HomeState, actions: HomeActions) {
 }
 
 @Composable
-private fun Dashboard(data: ContributionData, state: HomeState) {
+private fun Dashboard(data: ContributionData) {
     val c = AppTheme.colors
     val nf = remember { NumberFormat.getIntegerInstance() }
-    // 잔디 그래프와 월별·요일별 차트는 위젯과 같은 색을 쓴다
-    val levels = Palette.of(state.settings.palette, dark = c.isDark).levels
+    // 앱 화면은 GitHub 초록 그대로 (색을 고르는 건 배경화면에 맞춰야 하는 위젯뿐)
+    val levels = Palette.of(PaletteId.GREEN, dark = c.isDark).levels
     val insights = remember(data) { data.insights() }
     var selected by rememberSaveable(data.fetchedAt) { mutableStateOf<String?>(null) }
     val selectedDay = selected?.let { data.byDate[LocalDate.parse(it)] }
@@ -172,6 +185,22 @@ private fun Dashboard(data: ContributionData, state: HomeState) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionTitle(stringResource(R.string.weekday_title))
         WeekdayBars(insights.weekdays, Color(levels[2]), Color(levels[4]))
+    }
+}
+
+/** 홈 화면에 위젯 놓기. 런처가 바로 놓기를 지원하지 않으면 직접 놓는 방법 */
+@Composable
+private fun AddWidget(canPin: Boolean, onPin: () -> Unit) {
+    if (canPin) {
+        AppButton(
+            stringResource(R.string.add_widget),
+            onPin,
+            variant = ButtonVariant.Outline,
+            icon = AppIcons.Plus,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    } else {
+        Text(stringResource(R.string.add_widget_manual), style = MaterialTheme.typography.bodyMedium, color = AppTheme.colors.mutedForeground)
     }
 }
 

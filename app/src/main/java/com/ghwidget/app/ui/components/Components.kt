@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +33,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -47,12 +48,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ghwidget.app.R
 import com.ghwidget.app.ui.theme.AppTheme
 import com.ghwidget.app.ui.theme.Radius
 
@@ -300,60 +303,28 @@ fun Alert(title: String, message: String, modifier: Modifier = Modifier) {
 
 // ------------------------------------------------------------------ 페이지 구조
 
-/** 탭 화면 맨 위 제목 */
+/** 다른 화면 위로 열리는 화면의 맨 윗줄: 뒤로 + 제목. 상태 표시줄 아래에 놓인다 */
 @Composable
-fun PageHeader(title: String, actions: (@Composable RowScope.() -> Unit)? = null) {
+fun TopBar(title: String, onBack: () -> Unit) {
+    val c = AppTheme.colors
     Row(
-        Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
+        Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .heightIn(min = 56.dp)
+            // 48dp 누를 자리의 아이콘이 화면 여백(20dp)에 맞도록 살짝 당긴다
+            .padding(start = 8.dp, end = PagePadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        IconButton(onClick = onBack) {
+            Icon(AppIcons.ArrowLeft, stringResource(R.string.back), tint = c.foreground, modifier = Modifier.size(24.dp))
+        }
         Text(
             title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = AppTheme.colors.foreground,
-            modifier = Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            color = c.foreground,
+            modifier = Modifier.padding(start = 4.dp).semantics { heading() },
         )
-        if (actions != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
-    }
-}
-
-/** 하단 탭 막대 항목 */
-data class NavItem(val label: String, val icon: ImageVector)
-
-@Composable
-fun BottomNavBar(items: List<NavItem>, selectedIndex: Int, onSelect: (Int) -> Unit) {
-    val c = AppTheme.colors
-    Column(Modifier.fillMaxWidth().background(c.background)) {
-        AppDivider()
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .height(64.dp)
-                .padding(horizontal = 8.dp)
-                .selectableGroup(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items.forEachIndexed { i, item ->
-                val selected = i == selectedIndex
-                val tint = if (selected) c.foreground else c.mutedForeground
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(i) }),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-                ) {
-                    Icon(item.icon, null, tint = tint, modifier = Modifier.size(22.dp))
-                    Text(
-                        item.label,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
-                        color = tint,
-                    )
-                }
-            }
-        }
     }
 }
 

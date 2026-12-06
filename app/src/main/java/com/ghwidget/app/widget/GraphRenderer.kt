@@ -11,7 +11,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import com.ghwidget.app.R
 import com.ghwidget.app.data.ContributionData
-import com.ghwidget.app.data.Settings
+import com.ghwidget.app.data.WidgetStyle
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -46,7 +46,7 @@ object GraphRenderer {
         heightDp: Float,
         density: Float,
         dark: Boolean,
-        settings: Settings,
+        style: WidgetStyle,
         data: ContributionData?,
         message: String?,
     ): Bitmap {
@@ -58,11 +58,11 @@ object GraphRenderer {
         val h = max(1, (heightDp * d).toInt())
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val pal = Palette.of(settings.palette, dark)
+        val pal = Palette.of(style.palette, dark)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
         // 배경
-        val alpha = (settings.bgOpacity.coerceIn(0, 100) * 255 / 100)
+        val alpha = (style.bgOpacity.coerceIn(0, 100) * 255 / 100)
         if (alpha > 0) {
             paint.color = pal.background
             paint.alpha = alpha
@@ -78,7 +78,7 @@ object GraphRenderer {
 
         val text = TextPaint(Paint.ANTI_ALIAS_FLAG)
 
-        if (settings.showHeader && data != null) {
+        if (style.showHeader && data != null) {
             drawHeader(res, canvas, text, pal, d, left, right, top, data.username, data)
             top += (HEADER_H + HEADER_GAP) * d
         }
@@ -88,7 +88,7 @@ object GraphRenderer {
             return bmp
         }
 
-        drawGraph(canvas, paint, text, pal, d, settings, data, left, top, right, bottom)
+        drawGraph(canvas, paint, text, pal, d, style, data, left, top, right, bottom)
         return bmp
     }
 
@@ -155,7 +155,7 @@ object GraphRenderer {
 
     private fun drawGraph(
         canvas: Canvas, paint: Paint, text: TextPaint, pal: Palette, d: Float,
-        settings: Settings, data: ContributionData,
+        style: WidgetStyle, data: ContributionData,
         left: Float, top: Float, right: Float, bottom: Float,
     ) {
         val first = data.days.first().date
@@ -164,7 +164,7 @@ object GraphRenderer {
         val maxWeeks = (ChronoUnit.WEEKS.between(weekStart(first), lastWeekStart) + 1).toInt()
 
         val areaW = right - left
-        var monthH = if (settings.showMonths) MONTH_H * d else 0f
+        var monthH = if (style.showMonths) MONTH_H * d else 0f
         if (bottom - top - monthH < 35f * d) monthH = 0f   // 너무 낮으면 월 표시 생략
         val areaH = bottom - top - monthH
         if (areaW <= 0f || areaH <= 0f) return

@@ -1,7 +1,6 @@
 package com.ghwidget.app
 
 import android.Manifest
-import android.app.LocaleManager
 import android.appwidget.AppWidgetManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -14,11 +13,8 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.LocaleList
-import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,7 +42,6 @@ import com.ghwidget.app.data.DiagLog
 import com.ghwidget.app.data.GitHubAuth
 import com.ghwidget.app.data.Settings
 import com.ghwidget.app.data.Store
-import com.ghwidget.app.data.ThemeMode
 import com.ghwidget.app.data.TokenManager
 import com.ghwidget.app.data.friendlyError
 import com.ghwidget.app.reminder.Reminders
@@ -55,6 +50,7 @@ import com.ghwidget.app.ui.HomeActions
 import com.ghwidget.app.ui.MainScreen
 import com.ghwidget.app.ui.HomeState
 import com.ghwidget.app.ui.theme.AppTheme
+import com.ghwidget.app.ui.theme.matchSystemBars
 import com.ghwidget.app.widget.ContributionWidgetProvider
 import com.ghwidget.app.widget.WidgetUpdater
 import com.ghwidget.app.work.Refresh
@@ -67,17 +63,22 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setOnExitAnimationListener { splash ->
-            // 로고 애니메이션이 아직 진행 중이면 끝까지(최대 0.3초) 보여준 뒤 부드럽게 사라진다
-            val remaining = (splash.iconAnimationStartMillis + splash.iconAnimationDurationMillis - SystemClock.uptimeMillis())
-                .coerceIn(0L, 300L)
+            // 로고 없이 배경색만 보이는 실행 화면도 있다 (앱이 아직 메모리에 있을 때 다시 열면 등).
+            // 그때 iconView 를 읽으면 NullPointerException 이 나므로 먼저 확인한다
+            val icon = runCatching { splash.iconView }.getOrNull()
+            // 로고 애니메이션이 아직 진행 중이면 끝까지(최대 0.3초) 보여준 뒤 부드럽게 사라진다.
+            // iconAnimationStartMillis 는 epoch 기준 시각이라 currentTimeMillis 와 비교한다
+            val remaining = if (icon == null) 0L else runCatching {
+                splash.iconAnimationStartMillis + splash.iconAnimationDurationMillis - System.currentTimeMillis()
+            }.getOrDefault(0L).coerceIn(0L, 300L)
             // Android 12+ 에서는 로고가 배경과 다른 레이어에 그려져서 따로 함께 사라지게 해야 한다
-            splash.iconView.animate()
-                .alpha(0f)
-                .scaleX(0.85f)
-                .scaleY(0.85f)
-                .setStartDelay(remaining)
-                .setDuration(200L)
-                .start()
+            icon?.animate()
+                ?.alpha(0f)
+                ?.scaleX(0.85f)
+                ?.scaleY(0.85f)
+                ?.setStartDelay(remaining)
+                ?.setDuration(200L)
+                ?.start()
             splash.view.animate()
                 .alpha(0f)
                 .setStartDelay(remaining)
@@ -87,8 +88,8 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        DiagLog.log(this, if (savedInstanceState == null) "앱 화면 열림" else "앱 화면 다시 만들어짐 (테마 등 설정 변경)")
-        // 이 앱의 언어를 바꾸고 돌아온 경우 위젯 문구도 맞춘다
+        DiagLog.log(this, if (savedInstanceState == null) "앱 화면 열림" else "앱 화면 다시 만들어짐 (언어·다크 모드 변경 등)")
+        // 휴대폰 설정에서 이 앱의 언어를 바꾸고 돌아온 경우 위젯 문구도 맞춘다
         WidgetUpdater.updateIfLocaleChanged(this)
         if (savedInstanceState == null) refreshIfFromWidget(intent)
         setContent { MainRoute(this) }
@@ -128,7 +129,7 @@ private fun MainRoute(activity: ComponentActivity) {
     val scope = rememberCoroutineScope()
     val widgetManager = remember { AppWidgetManager.getInstance(ctx) }
     val versionName = remember {
-        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull()?.let { "v$it" } ?: ""
+        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
     }
 
     var settings by remember { mutableStateOf(store.settings()) }
@@ -143,8 +144,6 @@ private fun MainRoute(activity: ComponentActivity) {
     var signOutNotice by remember { mutableStateOf(store.signOutNotice) }
     var reminderNextAt by remember { mutableStateOf(store.reminderNextAt) }
     var notificationsAllowed by remember { mutableStateOf(Reminders.canNotify(ctx)) }
-    // 언어를 바꾸면 시스템이 화면을 다시 만들므로 처음 한 번만 읽으면 된다
-    val appLanguage = remember { appLanguage(ctx) }
     var resumedAt by remember { mutableStateOf(System.currentTimeMillis()) }
 
     // 저장된 상태를 다시 읽는다 (새 데이터, 오류, 토큰 만료로 로그아웃됐을 수도 있음)
@@ -179,24 +178,15 @@ private fun MainRoute(activity: ComponentActivity) {
         pending = null
     }
 
+    /** 설정은 잔디 알림뿐: 바뀌면 다시 예약 */
     fun applySettings(new: Settings) {
         val old = settings
+        if (new == old) return
         settings = new
         store.save(new)
-        if (new.appTheme != old.appTheme) DiagLog.log(ctx, "앱 테마 변경: ${old.appTheme} → ${new.appTheme}")
-        // 앱 테마·잔디 알림 설정만 바뀐 경우에는 위젯을 다시 그리지 않는다
-        val widgetPart = new.copy(
-            appTheme = old.appTheme, reminderEnabled = old.reminderEnabled,
-            reminderStartHour = old.reminderStartHour, reminderIntervalMin = old.reminderIntervalMin,
-        )
-        if (widgetPart != old) WidgetUpdater.updateAll(ctx)
-        if (new.reminderEnabled != old.reminderEnabled || new.reminderStartHour != old.reminderStartHour ||
-            new.reminderIntervalMin != old.reminderIntervalMin
-        ) {
-            if (new.reminderEnabled != old.reminderEnabled) DiagLog.log(ctx, "잔디 알림 ${if (new.reminderEnabled) "켬" else "끔"}")
-            Reminders.schedule(ctx)
-            reminderNextAt = store.reminderNextAt
-        }
+        if (new.reminderEnabled != old.reminderEnabled) DiagLog.log(ctx, "잔디 알림 ${if (new.reminderEnabled) "켬" else "끔"}")
+        Reminders.schedule(ctx)
+        reminderNextAt = store.reminderNextAt
     }
 
     // 잔디 알림을 켤 때 알림 권한 요청 → 허용하면 켠다
@@ -247,11 +237,6 @@ private fun MainRoute(activity: ComponentActivity) {
             widgetManager.requestPinAppWidget(ComponentName(ctx, ContributionWidgetProvider::class.java), null, null)
         },
         onOpenUrl = { url -> runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
-        loadDiagnostics = { DiagLog.read(ctx) },
-        onClearDiagnostics = { DiagLog.clear(ctx) },
-        onCopyDiagnostics = { text ->
-            ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(ctx.getString(R.string.diag_clip_label), text))
-        },
         onReminderToggle = { on ->
             when {
                 !on -> applySettings(settings.copy(reminderEnabled = false))
@@ -267,12 +252,6 @@ private fun MainRoute(activity: ComponentActivity) {
                     Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName),
                 )
-            }
-        },
-        onLanguageChange = { tag ->
-            if (tag != appLanguage) {
-                DiagLog.log(ctx, "앱 언어 변경: ${appLanguage.ifEmpty { "시스템" }} → ${tag.ifEmpty { "시스템" }}")
-                setAppLanguage(ctx, tag)
             }
         },
     )
@@ -344,22 +323,12 @@ private fun MainRoute(activity: ComponentActivity) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // 앱 테마: 설정이 '시스템'이면 휴대폰 설정을 따른다
-    val systemDark = isSystemInDarkTheme()
-    val appDark = when (settings.appTheme) {
-        ThemeMode.SYSTEM -> systemDark
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
-    // 상태 표시줄·내비게이션 바 아이콘 색도 앱 테마에 맞춘다
-    LaunchedEffect(appDark) {
-        val transparent = android.graphics.Color.TRANSPARENT
-        val style = if (appDark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
-        activity.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-    }
+    // 앱 화면은 휴대폰의 라이트/다크 설정을 따른다. 상태 표시줄·내비게이션 바 아이콘 색도 맞춘다
+    val dark = isSystemInDarkTheme()
+    LaunchedEffect(dark) { activity.matchSystemBars(dark) }
 
     val currentPending = pending
-    AppTheme(darkTheme = appDark, palette = settings.palette) {
+    AppTheme(darkTheme = dark) {
         MainScreen(
             state = HomeState(
                 settings = settings,
@@ -374,8 +343,6 @@ private fun MainRoute(activity: ComponentActivity) {
                 signOutNotice = signOutNotice,
                 reminderNextAt = reminderNextAt,
                 notificationsAllowed = notificationsAllowed,
-                appLanguage = appLanguage,
-                languageSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
                 resumedAt = resumedAt,
                 refreshing = refreshing,
                 waitingForNetwork = waitingForNetwork,
@@ -385,27 +352,11 @@ private fun MainRoute(activity: ComponentActivity) {
                 // 화면으로 돌아올 때마다 다시 확인 (위젯 추가 창에서 돌아온 경우 등)
                 widgetPlaced = remember(resumedAt) { WidgetUpdater.ids(ctx, widgetManager).isNotEmpty() },
                 versionName = versionName,
-                systemDark = systemDark,
                 avatar = avatar,
             ),
             actions = actions,
         )
     }
-}
-
-/**
- * 이 앱만의 언어 (Android 13+ 앱별 언어. 휴대폰 설정 → 앱 → 언어와 같은 값).
- * "" 이면 휴대폰 언어를 따른다
- */
-private fun appLanguage(ctx: Context): String =
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) ""
-    else ctx.getSystemService(LocaleManager::class.java).applicationLocales.takeIf { !it.isEmpty }?.get(0)?.language ?: ""
-
-/** 바꾸면 시스템이 화면을 새 언어로 다시 만들고, 위젯·알림도 이 언어를 쓴다 */
-private fun setAppLanguage(ctx: Context, tag: String) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    ctx.getSystemService(LocaleManager::class.java).applicationLocales =
-        if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
 }
 
 /** 인터넷을 쓸 수 있는 네트워크가 있는지 (새로고침 요청이 연결을 기다리는 중인지 가리는 데 쓴다) */

@@ -1,5 +1,8 @@
 package com.ghwidget.app.ui.theme
 
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +30,7 @@ import com.ghwidget.app.widget.Palette
  *
  * - background: 화면 바탕 (라이트 흰색, 다크 #0D1117)
  * - surface: 한 단계 들어간 면 (미리보기 바탕, 선택 컨트롤 바탕)
- * - accent: 위젯에서 고른 잔디 색. 주요 버튼·스위치·슬라이더에만 쓴다
+ * - accent: GitHub 잔디 초록. 주요 버튼·스위치·슬라이더에만 쓴다
  */
 @Immutable
 data class AppColors(
@@ -104,18 +107,28 @@ private val typography = Typography().let { t ->
     )
 }
 
-/** 강조색: 라이트는 가장 진한 단계(흰 글자), 다크는 3단계(짙은 글자). 둘 다 글자와 대비 4.5:1 이상 */
-fun accentOf(palette: PaletteId, dark: Boolean): Color =
-    Color(Palette.of(palette, dark).levels[if (dark) 3 else 4])
+/**
+ * 강조색: GitHub 잔디 초록. 라이트는 가장 진한 단계(흰 글자), 다크는 3단계(짙은 글자). 둘 다 글자와 대비 4.5:1 이상.
+ * 색을 고르는 건 배경화면에 맞춰야 하는 위젯뿐이고, 앱 화면은 GitHub 색 그대로 둔다
+ */
+private fun accentOf(dark: Boolean): Color =
+    Color(Palette.of(PaletteId.GREEN, dark).levels[if (dark) 3 else 4])
 
+/** 상태 표시줄·내비게이션 바는 투명하게, 아이콘 색은 화면 밝기에 맞춘다 */
+fun ComponentActivity.matchSystemBars(dark: Boolean) {
+    val transparent = android.graphics.Color.TRANSPARENT
+    val style = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
+    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+}
+
+/** 앱 화면은 휴대폰의 라이트/다크 설정을 따른다 */
 @Composable
 fun AppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    palette: PaletteId = PaletteId.GREEN,
     content: @Composable () -> Unit,
 ) {
-    val c = remember(darkTheme, palette) {
-        val accent = accentOf(palette, darkTheme)
+    val c = remember(darkTheme) {
+        val accent = accentOf(darkTheme)
         if (darkTheme) dark(accent) else light(accent)
     }
     // Material 컴포넌트(대화상자, 진행 표시 등)도 같은 색을 쓰도록 맞춘다. 동적 색상(Material You)은 쓰지 않음

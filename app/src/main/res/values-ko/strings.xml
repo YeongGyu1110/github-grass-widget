@@ -20,9 +20,6 @@
     <string name="palette_blue">파랑</string>
     <string name="palette_purple">보라</string>
     <string name="palette_orange">주황</string>
-    <string name="tab_dashboard">대시보드</string>
-    <string name="tab_widget">위젯</string>
-    <string name="tab_settings">설정</string>
     <string name="legend_less">적음</string>
     <string name="legend_more">많음</string>
 
@@ -72,56 +69,28 @@
     <string name="weekday_title">요일별</string>
     <string name="loading_contributions">기여 기록을 불러오는 중…</string>
 
-    <!-- 위젯 탭 -->
-    <string name="widget_title">위젯</string>
+    <!-- 대시보드의 위젯 추가 + 위젯 설정 (홈 화면에서 위젯을 길게 누르고 '설정') -->
     <string name="field_theme">테마</string>
     <string name="field_color">색</string>
     <string name="field_bg_opacity">배경 불투명도</string>
-    <string name="add_widget">홈 화면에 추가</string>
+    <string name="add_widget">홈 화면에 위젯 추가</string>
     <string name="add_widget_manual">홈 화면을 길게 누른 뒤 위젯 목록에서 추가하세요.</string>
+    <string name="widget_settings_title">위젯 설정</string>
     <string name="display_title">표시</string>
     <string name="display_header">요약 줄</string>
     <string name="display_header_desc">계정 이름, 최근 1년 기여 수, 연속 기여일</string>
     <string name="display_months">월 이름</string>
 
-    <!-- 언어 -->
-    <string name="language_title">언어</string>
-    <string name="language_system">시스템</string>
-
     <!-- 설정 -->
     <string name="settings_title">설정</string>
-    <string name="settings_section_display">화면</string>
+    <string name="version_footer">버전 %1$s</string>
     <string name="account_title">계정</string>
     <string name="manage_access">GitHub에서 앱 권한 관리</string>
     <string name="sign_out">로그아웃</string>
-    <string name="about_title">정보</string>
-    <string name="version">버전</string>
-    <string name="diagnostics">진단 기록</string>
-    <string name="source_code">소스 코드</string>
     <string name="sign_out_confirm_title">로그아웃할까요?</string>
     <string name="sign_out_confirm_body">이 기기에 저장된 토큰과 기여 기록을 지워요. 위젯에는 로그인 안내가 보여요.</string>
 
-    <!-- 진단 기록 화면 -->
     <string name="back">뒤로</string>
-    <string name="diag_summary_filtered">%2$d건 중 %1$d건</string>
-    <plurals name="diag_summary">
-        <item quantity="other">최근 %1$d건, 최신순</item>
-    </plurals>
-    <string name="diag_errors_only">오류만</string>
-    <string name="diag_all">전체</string>
-    <string name="diag_copy_shown">보이는 기록 복사</string>
-    <string name="diag_copy">복사</string>
-    <plurals name="diag_copied">
-        <item quantity="other">진단 기록 %1$d건을 복사했어요</item>
-    </plurals>
-    <string name="diag_clear_all">모두 지우기</string>
-    <string name="diag_empty">아직 기록이 없어요</string>
-    <string name="diag_empty_filtered">고른 종류의 기록이 없어요</string>
-    <string name="diag_kind_sync">동기화</string>
-    <string name="diag_kind_auth">로그인·토큰</string>
-    <string name="diag_kind_reminder">잔디 알림</string>
-    <string name="diag_kind_app">앱</string>
-    <string name="diag_clip_label">GitHub 잔디 진단 기록</string>
 
     <!-- 잔디 알림 설정 -->
     <string name="reminder_title">잔디 알림</string>

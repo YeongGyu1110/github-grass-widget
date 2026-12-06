@@ -10,7 +10,7 @@ import android.graphics.drawable.AdaptiveIconDrawable
 import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.data.ContributionDay
 import com.ghwidget.app.data.PaletteId
-import com.ghwidget.app.data.Settings
+import com.ghwidget.app.data.WidgetStyle
 import com.ghwidget.app.widget.GraphRenderer
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -48,7 +48,7 @@ class RenderTest {
         // JSON 캐시 왕복
         assertEquals(data.days, ContributionData.fromJson(data.toJson()).days)
 
-        val base = Settings()
+        val base = WidgetStyle()
         val res = RuntimeEnvironment.getApplication().resources
         save("4x2_light", GraphRenderer.render(res, 330f, 150f, 2.75f, false, base, data, null))
         save("4x2_dark", GraphRenderer.render(res, 330f, 150f, 2.75f, true, base, data, null))
@@ -66,8 +66,8 @@ class RenderTest {
     @Config(qualifiers = "ko")
     fun renderKorean() {
         val res = RuntimeEnvironment.getApplication().resources
-        save("4x2_light_ko", GraphRenderer.render(res, 330f, 150f, 2.75f, false, Settings(), sampleData(), null))
-        save("2x1_light_ko", GraphRenderer.render(res, 160f, 80f, 2.75f, false, Settings(), sampleData(), null))
+        save("4x2_light_ko", GraphRenderer.render(res, 330f, 150f, 2.75f, false, WidgetStyle(), sampleData(), null))
+        save("2x1_light_ko", GraphRenderer.render(res, 160f, 80f, 2.75f, false, WidgetStyle(), sampleData(), null))
     }
 
     /** 앱 아이콘(적응형)과 테마 아이콘용 단색 그림을 둥근 사각형 마스크로 그려 본다 */

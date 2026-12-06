@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -45,7 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.data.ContributionDay
 import com.ghwidget.app.data.PaletteId
-import com.ghwidget.app.data.Settings
+import com.ghwidget.app.data.WidgetStyle
 import com.ghwidget.app.data.ThemeMode
 import com.ghwidget.app.R
 import com.ghwidget.app.ui.theme.AppTheme
@@ -93,38 +94,28 @@ fun Avatar(login: String?, image: ImageBitmap? = null, size: Dp = 40.dp) {
     }
 }
 
-/** 미리보기용 위젯 크기 (런처 칸 수 기준 대략적인 dp) */
-enum class PreviewSize(val label: String, val widthDp: Float, val heightDp: Float) {
-    S2x1("2×1", 170f, 80f),
-    S4x1("4×1", 340f, 80f),
-    S4x2("4×2", 340f, 160f),
-    S5x3("5×3", 420f, 240f),
-}
-
 /**
  * 위젯 미리보기. 실제 위젯과 같은 GraphRenderer 로 그린 그림을 한 단계 들어간 면 위에 올린다.
- * 미리보기 면의 높이는 가장 큰 크기에 맞춰 두어, 크기를 바꿔도 아래 설정이 들썩이지 않는다.
+ * 위젯 크기(dp) 그대로 보여주되, 자리가 모자라면 비율을 지킨 채 줄인다.
  */
 @Composable
 fun WidgetStage(
-    settings: Settings,
+    style: WidgetStyle,
     data: ContributionData?,
-    message: String?,
-    systemDark: Boolean,
-    size: PreviewSize = PreviewSize.S4x2,
-    /** 크기를 바꿀 수 있는 곳에서는 가장 큰 크기만큼 자리를 잡아 둔다. 아니면 위젯에 딱 맞게 */
-    reserveLargest: Boolean = true,
+    widthDp: Float = 340f,
+    heightDp: Float = 160f,
+    maxHeight: Dp = 240.dp,
 ) {
     val c = AppTheme.colors
     val density = LocalDensity.current.density
-    val dark = when (settings.theme) {
-        ThemeMode.SYSTEM -> systemDark
+    val dark = when (style.theme) {
+        ThemeMode.SYSTEM -> c.isDark
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
     val res = LocalContext.current.resources
-    val bmp = remember(settings, data, message, dark, density, size, res) {
-        GraphRenderer.render(res, size.widthDp, size.heightDp, density, dark, settings, data, message).asImageBitmap()
+    val bmp = remember(style, data, dark, density, widthDp, heightDp, res) {
+        GraphRenderer.render(res, widthDp, heightDp, density, dark, style, data, null).asImageBitmap()
     }
     Box(
         Modifier
@@ -132,16 +123,15 @@ fun WidgetStage(
             .clip(Radius.card)
             .background(c.surface)
             .border(1.dp, c.border, Radius.card)
-            .padding(if (reserveLargest) 16.dp else 20.dp)
-            .then(if (reserveLargest) Modifier.aspectRatio(PreviewSize.S5x3.widthDp / PreviewSize.S5x3.heightDp) else Modifier),
+            .padding(20.dp),
         contentAlignment = Alignment.Center,
     ) {
         Image(
             bitmap = bmp,
             contentDescription = stringResource(R.string.widget_preview),
             modifier = Modifier
-                .fillMaxWidth(if (reserveLargest) size.widthDp / PreviewSize.S5x3.widthDp else 1f)
-                .aspectRatio(size.widthDp / size.heightDp),
+                .sizeIn(maxWidth = widthDp.dp, maxHeight = minOf(heightDp.dp, maxHeight))
+                .aspectRatio(widthDp / heightDp),
         )
     }
 }

@@ -30,6 +30,18 @@
             </intent-filter>
         </activity>
 
+        <!-- 위젯 설정: 홈 화면에서 위젯을 길게 누르고 '설정'. 앱 화면과 섞이지 않게 따로 연다 -->
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:label="@string/widget_settings_title"
+            android:exported="true"
+            android:taskAffinity=""
+            android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".widget.ContributionWidgetProvider"
             android:exported="true"

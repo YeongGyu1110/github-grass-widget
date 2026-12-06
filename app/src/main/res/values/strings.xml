@@ -25,9 +25,6 @@
     <string name="palette_blue">Blue</string>
     <string name="palette_purple">Purple</string>
     <string name="palette_orange">Orange</string>
-    <string name="tab_dashboard">Dashboard</string>
-    <string name="tab_widget">Widget</string>
-    <string name="tab_settings">Settings</string>
     <string name="legend_less">Less</string>
     <string name="legend_more">More</string>
 
@@ -80,61 +77,28 @@
     <string name="weekday_title">By day of the week</string>
     <string name="loading_contributions">Loading contributions…</string>
 
-    <!-- 위젯 탭 -->
-    <string name="widget_title">Widget</string>
+    <!-- 대시보드의 위젯 추가 + 위젯 설정 (홈 화면에서 위젯을 길게 누르고 '설정') -->
     <string name="field_theme">Theme</string>
     <string name="field_color">Color</string>
     <string name="field_bg_opacity">Background opacity</string>
-    <string name="add_widget">Add to home screen</string>
+    <string name="add_widget">Add widget to home screen</string>
     <string name="add_widget_manual">Long-press your home screen, then add it from the widget list.</string>
+    <string name="widget_settings_title">Widget settings</string>
     <string name="display_title">Show</string>
     <string name="display_header">Summary line</string>
     <string name="display_header_desc">Account name, contributions in the last year, streak</string>
     <string name="display_months">Month labels</string>
 
-    <!-- 언어 (앱 안에서 바꾸기, Android 13+) -->
-    <string name="language_title">Language</string>
-    <string name="language_system">System</string>
-    <!-- 언어 이름은 그 언어로 표기 -->
-    <string name="lang_english" translatable="false">English</string>
-    <string name="lang_korean" translatable="false">한국어</string>
-
     <!-- 설정 -->
     <string name="settings_title">Settings</string>
-    <string name="settings_section_display">Appearance</string>
+    <string name="version_footer">Version %1$s</string>
     <string name="account_title">Account</string>
     <string name="manage_access">Manage access on GitHub</string>
     <string name="sign_out">Sign out</string>
-    <string name="about_title">About</string>
-    <string name="version">Version</string>
-    <string name="diagnostics">Diagnostics</string>
-    <string name="source_code">Source code</string>
     <string name="sign_out_confirm_title">Sign out?</string>
     <string name="sign_out_confirm_body">This deletes the token and contribution data on this device. The widget will ask you to sign in.</string>
 
-    <!-- 진단 기록 화면 (기록 내용 자체는 번역하지 않음) -->
     <string name="back">Back</string>
-    <string name="diag_summary_filtered">Showing %1$d of %2$d</string>
-    <plurals name="diag_summary">
-        <item quantity="one">%1$d entry, newest first</item>
-        <item quantity="other">%1$d entries, newest first</item>
-    </plurals>
-    <string name="diag_errors_only">Errors only</string>
-    <string name="diag_all">All</string>
-    <string name="diag_copy_shown">Copy shown</string>
-    <string name="diag_copy">Copy</string>
-    <plurals name="diag_copied">
-        <item quantity="one">Copied %1$d entry</item>
-        <item quantity="other">Copied %1$d entries</item>
-    </plurals>
-    <string name="diag_clear_all">Clear all</string>
-    <string name="diag_empty">No logs yet</string>
-    <string name="diag_empty_filtered">No logs of the selected types</string>
-    <string name="diag_kind_sync">Sync</string>
-    <string name="diag_kind_auth">Sign-in &amp; token</string>
-    <string name="diag_kind_reminder">Reminder</string>
-    <string name="diag_kind_app">App</string>
-    <string name="diag_clip_label">Diagnostics</string>
 
     <!-- 잔디 알림 설정 -->
     <string name="reminder_title">Contribution reminder</string>

@@ -38,7 +38,7 @@ object WidgetUpdater {
 
     fun update(context: Context, manager: AppWidgetManager, widgetId: Int) {
         val store = Store(context)
-        val settings = store.settings()
+        val style = store.widgetStyle(widgetId)
         val data = store.cachedData()
         val message = when {
             store.accessToken == null -> context.getString(
@@ -48,14 +48,14 @@ object WidgetUpdater {
             else -> null
         }
 
-        val (wDp, hDp) = widgetSizeDp(context, manager, widgetId)
+        val (wDp, hDp) = sizeDp(context, manager, widgetId)
         val density = context.resources.displayMetrics.density
         fun draw(dark: Boolean) =
-            GraphRenderer.render(context.resources, wDp, hDp, density, dark, settings, data, message)
+            GraphRenderer.render(context.resources, wDp, hDp, density, dark, style, data, message)
 
         val light: android.graphics.Bitmap
         val dark: android.graphics.Bitmap
-        when (settings.theme) {
+        when (style.theme) {
             ThemeMode.SYSTEM -> { light = draw(false); dark = draw(true) }
             ThemeMode.LIGHT -> { light = draw(false); dark = light }
             ThemeMode.DARK -> { dark = draw(true); light = dark }
@@ -81,8 +81,11 @@ object WidgetUpdater {
         manager.updateAppWidget(widgetId, views)
     }
 
-    /** 런처가 알려주는 위젯 크기(dp). 세로 화면: minWidth x maxHeight, 가로 화면: maxWidth x minHeight */
-    private fun widgetSizeDp(context: Context, manager: AppWidgetManager, id: Int): Pair<Float, Float> {
+    /**
+     * 런처가 알려주는 위젯 크기(dp). 세로 화면: minWidth x maxHeight, 가로 화면: maxWidth x minHeight.
+     * 위젯 설정 화면의 미리보기도 이 크기로 그린다
+     */
+    fun sizeDp(context: Context, manager: AppWidgetManager, id: Int): Pair<Float, Float> {
         val o = manager.getAppWidgetOptions(id)
         val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
         val w = o.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)

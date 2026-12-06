@@ -25,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -36,18 +35,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.data.PaletteId
-import com.ghwidget.app.data.insights
 import com.ghwidget.app.R
-import com.ghwidget.app.ui.charts.ContributionHeatmap
 import com.ghwidget.app.ui.charts.HeatmapLegend
-import com.ghwidget.app.ui.charts.MonthlyBars
-import com.ghwidget.app.ui.charts.WeekdayBars
 import com.ghwidget.app.ui.components.Alert
 import com.ghwidget.app.ui.components.AppButton
-import com.ghwidget.app.ui.components.AppDivider
 import com.ghwidget.app.ui.components.AppIcons
 import com.ghwidget.app.ui.components.ButtonVariant
-import com.ghwidget.app.ui.components.SectionTitle
 import com.ghwidget.app.ui.components.Spinner
 import com.ghwidget.app.ui.theme.AppTheme
 import com.ghwidget.app.ui.theme.TABULAR
@@ -56,6 +49,18 @@ import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
 import java.time.LocalDate
 import java.util.Locale
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.ghwidget.app.reminder.Reminders
+import com.ghwidget.app.ui.charts.WeekStrip
+import com.ghwidget.app.ui.charts.YearCalendar
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,7 +102,7 @@ fun DashboardScreen(state: HomeState, actions: HomeActions, onOpenSettings: () -
             when {
                 data != null && data.days.isNotEmpty() -> {
                     if (state.error != null) Alert(stringResource(R.string.sync_failed), state.error)
-                    Dashboard(data)
+                    Dashboard(data, state)
                 }
                 // 첫 동기화가 실패했으면 "불러오는 중"을 띄워 두지 않고 이유와 다시 시도 버튼을 보여준다
                 state.error != null && !state.refreshing -> FirstSyncFailed(state.error, actions.onRefresh)
@@ -107,84 +112,135 @@ fun DashboardScreen(state: HomeState, actions: HomeActions, onOpenSettings: () -
     }
 }
 
+/**
+ * 잔디 화면: 위는 "지금"(연속 기록, 오늘, 최근 7일), 아래는 "1년"(달마다 작은 달력).
+ * 이 앱의 일은 위젯과 연속 기록 알림이라, 열자마자 오늘 칸을 채웠는지부터 보이게 한다.
+ */
 @Composable
-private fun Dashboard(data: ContributionData) {
+private fun Dashboard(data: ContributionData, state: HomeState) {
+    val c = AppTheme.colors
+    val levels = Palette.of(PaletteId.GREEN, dark = c.isDark).levels
+    // 자정까지 남은 시간을 보여주므로 1분마다 다시 그린다
+    val now by produceState(LocalDateTime.now(), state.resumedAt) {
+        while (true) {
+            value = LocalDateTime.now()
+            delay(60_000L - System.currentTimeMillis() % 60_000L)
+        }
+    }
+    val today = now.toLocalDate()
+
+    // 두 덩어리 사이는 덩어리 안 간격(20dp)보다 확실히 넓게
+    Column {
+        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            StreakHeader(data, today)
+            TodayStatus(data, today, now, state)
+            WeekStrip(data, levels, today)
+        }
+        Spacer(Modifier.height(44.dp))
+        YearSection(data, levels, today)
+    }
+}
+
+/** 큰 숫자로 연속 기여 일수, 오른쪽에 최장 기록 */
+@Composable
+private fun StreakHeader(data: ContributionData, today: LocalDate) {
+    val c = AppTheme.colors
+    val streak = remember(data, today) { data.currentStreak(today) }
+    val longest = remember(data) { data.longestStreak() }
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+        Text(
+            "$streak",
+            style = TextStyle(fontSize = 64.sp, lineHeight = 64.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-2).sp, fontFeatureSettings = TABULAR),
+            color = c.foreground,
+            modifier = Modifier.alignByBaseline(),
+        )
+        Text(
+            pluralResource(R.plurals.streak_unit, streak),
+            style = MaterialTheme.typography.titleLarge,
+            color = c.foreground,
+            modifier = Modifier.alignByBaseline().padding(start = 4.dp),
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            if (streak > 0 && streak >= longest) stringResource(R.string.streak_is_best)
+            else pluralResource(R.plurals.streak_best, longest, longest),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFeatureSettings = TABULAR,
+                fontWeight = if (streak > 0 && streak >= longest) FontWeight.SemiBold else FontWeight.Normal,
+            ),
+            color = if (streak > 0 && streak >= longest) c.foreground else c.mutedForeground,
+            modifier = Modifier.alignByBaseline(),
+        )
+    }
+}
+
+/**
+ * 오늘 한 줄: 기여했으면 몇 번인지, 아니면 자정까지 남은 시간(연속 기록이 걸려 있을 때).
+ * 잔디 알림을 켜 두었으면 다음 확인 시각도
+ */
+@Composable
+private fun TodayStatus(data: ContributionData, today: LocalDate, now: LocalDateTime, state: HomeState) {
     val c = AppTheme.colors
     val nf = remember { NumberFormat.getIntegerInstance() }
-    // 앱 화면은 GitHub 초록 그대로 (색을 고르는 건 배경화면에 맞춰야 하는 위젯뿐)
-    val levels = Palette.of(PaletteId.GREEN, dark = c.isDark).levels
-    val insights = remember(data) { data.insights() }
+    val count = data.byDate[today]?.count ?: 0
+    val atRisk = count == 0 && data.currentStreak(today) > 0
+    Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            if (count > 0) pluralResource(R.plurals.today_done, count, nf.format(count)) else stringResource(R.string.today_empty),
+            style = MaterialTheme.typography.bodyLarge,
+            color = c.foreground,
+        )
+        if (atRisk) {
+            val left = Duration.between(now, today.plusDays(1).atStartOfDay()).toMinutes().coerceAtLeast(0)
+            val leftText = if (left >= 60) stringResource(R.string.left_hm, left / 60, left % 60) else stringResource(R.string.left_m, left)
+            Text(stringResource(R.string.today_left, leftText), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR), color = c.mutedForeground)
+        }
+        if (count == 0 && state.settings.reminderEnabled && state.reminderNextAt > 0) {
+            val next = Instant.ofEpochMilli(state.reminderNextAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
+            Text(
+                stringResource(R.string.reminder_dashboard, Reminders.describe(LocalContext.current, next)),
+                style = MaterialTheme.typography.bodySmall,
+                color = c.mutedForeground,
+            )
+        }
+    }
+}
+
+/** 최근 1년: 제목, 고른 날(또는 안내)과 범례, 달마다 작은 달력 */
+@Composable
+private fun YearSection(data: ContributionData, levels: IntArray, today: LocalDate) {
+    val c = AppTheme.colors
+    val nf = remember { NumberFormat.getIntegerInstance() }
     var selected by rememberSaveable(data.fetchedAt) { mutableStateOf<String?>(null) }
-    val selectedDay = selected?.let { data.byDate[LocalDate.parse(it)] }
+    val selectedDate = selected?.let(LocalDate::parse)
     // 날짜는 언어에 맞는 형식 (한국어: 12월 1일 (월), 영어: Mon, Dec 1)
     val dayFormat = remember { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMdEEE")) }
-    val monthDay = remember { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMd")) }
-    val numbers = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = TABULAR)
 
-    // 잔디 그래프: GitHub 프로필처럼 문장 제목 아래 그래프
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             pluralResource(R.plurals.graph_headline, data.total, nf.format(data.total)),
-            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = TABULAR),
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TABULAR),
             color = c.foreground,
             modifier = Modifier.semantics { heading() },
         )
-        ContributionHeatmap(data, levels, selectedDay?.date) { day -> selected = day?.date?.toString() }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                selectedDay?.let { day ->
-                    val count = if (day.count == 0) null else pluralResource(R.plurals.value_contributions, day.count, nf.format(day.count))
-                    if (count == null) stringResource(R.string.day_summary_none, day.date.format(dayFormat))
-                    else stringResource(R.string.day_summary, day.date.format(dayFormat), count)
+                selectedDate?.let { date ->
+                    val count = data.byDate[date]?.count ?: 0
+                    if (count == 0) stringResource(R.string.day_summary_none, date.format(dayFormat))
+                    else stringResource(R.string.day_summary, date.format(dayFormat), pluralResource(R.plurals.value_contributions, count, nf.format(count)))
                 } ?: stringResource(R.string.graph_hint),
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TABULAR),
-                color = if (selectedDay != null) c.foreground else c.mutedForeground,
+                color = if (selectedDate != null) c.foreground else c.mutedForeground,
                 modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             )
             Spacer(Modifier.width(12.dp))
             HeatmapLegend(levels)
         }
-    }
-
-    // 숫자 요약: 이름과 값 한 줄씩
-    Column {
-        val best = insights.bestDay
-        val today = data.byDate[LocalDate.now()]?.count ?: 0
-        val rows = listOf(
-            stringResource(R.string.stat_today) to pluralResource(R.plurals.value_contributions, today, nf.format(today)),
-            stringResource(R.string.stat_current_streak) to data.currentStreak().let { pluralResource(R.plurals.value_days, it, it) },
-            stringResource(R.string.stat_longest_streak) to data.longestStreak().let { pluralResource(R.plurals.value_days, it, it) },
-            stringResource(R.string.stat_best_day) to (
-                best?.let {
-                    stringResource(R.string.stat_best_day_value, it.date.format(monthDay), pluralResource(R.plurals.value_contributions, it.count, nf.format(it.count)))
-                } ?: stringResource(R.string.stat_no_record)
-            ),
-            stringResource(R.string.stat_active_days) to pluralResource(R.plurals.value_days, insights.activeDays, insights.activeDays),
-            stringResource(R.string.stat_daily_average) to stringResource(R.string.stat_daily_average_value, "%.1f".format(insights.dailyAverage)),
-        )
-        AppDivider()
-        rows.forEach { (label, value) ->
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 13.dp).semantics(mergeDescendants = true) {},
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(label, style = MaterialTheme.typography.bodyLarge, color = c.mutedForeground, modifier = Modifier.weight(1f))
-                Text(value, style = numbers, color = c.foreground)
-            }
-            AppDivider()
+        Spacer(Modifier.height(4.dp))
+        YearCalendar(data, levels, today, selectedDate) { date ->
+            selected = if (date == selectedDate) null else date.toString()
         }
-    }
-
-    // 월별: 가장 많은 달은 진하게, 진행 중인 이번 달은 옅게
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SectionTitle(stringResource(R.string.monthly_title))
-        MonthlyBars(insights.monthly, Color(levels[2]), Color(levels[4]))
-    }
-
-    // 요일별 비율
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SectionTitle(stringResource(R.string.weekday_title))
-        WeekdayBars(insights.weekdays, Color(levels[2]), Color(levels[4]))
     }
 }
 

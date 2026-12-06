@@ -1,161 +1,244 @@
 package com.ghwidget.app.ui.charts
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ghwidget.app.data.ContributionData
-import com.ghwidget.app.data.ContributionDay
 import com.ghwidget.app.R
+import com.ghwidget.app.ui.pluralResource
 import com.ghwidget.app.ui.theme.AppTheme
-import java.time.DayOfWeek
+import com.ghwidget.app.ui.theme.TABULAR
+import java.text.NumberFormat
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as JTextStyle
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
+import java.time.temporal.WeekFields
 import java.time.YearMonth
 import java.util.Locale
-import kotlinx.coroutines.flow.first
 
-private fun weekStart(date: LocalDate): LocalDate = date.minusDays((date.dayOfWeek.value % 7).toLong())
+/** 잔디 칸 모서리: 칸 크기의 20% (GitHub 잔디와 같은 비율) */
+private const val CELL_RADIUS = 0.2f
+
+/** 칸 색 위의 글자: 흰색과 짙은 색 중 대비가 큰 쪽 */
+private fun readableOn(fill: Color): Color {
+    val dark = Color(0xFF1F2328)
+    fun contrast(a: Color, b: Color): Float {
+        val la = a.luminance() + 0.05f
+        val lb = b.luminance() + 0.05f
+        return maxOf(la, lb) / minOf(la, lb)
+    }
+    return if (contrast(fill, Color.White) >= contrast(fill, dark)) Color.White else dark
+}
 
 /**
- * 1년치 잔디 그래프. 가로로 스크롤되며 처음에는 가장 최근 주가 보이도록 끝으로 이동한다.
- * 칸을 누르면 onSelect 로 그날의 기여 정보를 알려준다.
+ * 최근 7일을 큰 잔디 칸으로: 칸 안에 그날 기여 수, 아래에 요일 (마지막 칸은 '오늘').
+ * 오늘 아직 기여가 없으면 오늘 칸은 점선 테두리만 있는 빈 칸 → 채워야 할 자리로 보인다.
  */
 @Composable
-fun ContributionHeatmap(
-    data: ContributionData,
-    levels: IntArray,
-    selected: LocalDate?,
-    onSelect: (ContributionDay?) -> Unit,
-) {
+fun WeekStrip(data: ContributionData, levels: IntArray, today: LocalDate) {
     val c = AppTheme.colors
-    val cell = 13.dp
-    val gap = 3.dp
-    val monthH = 18.dp
-    // 선택 테두리는 칸 밖으로 (간격 + 선 두께/2)만큼 나온다. 가로 스크롤 영역은 경계 밖을 잘라내므로
-    // 맨 왼쪽·오른쪽 열(1년 전 주·이번 주)의 테두리가 잘리지 않게 그만큼 좌우 여백을 둔다
-    val outlineInset = 1.dp
-    val outlineWidth = 1.5.dp
-    val outlineOverhang = outlineInset + outlineWidth / 2
-    val first = weekStart(data.days.first().date)
-    val last = data.lastDate!!
-    val weeks = (ChronoUnit.WEEKS.between(first, weekStart(last)) + 1).toInt()
-    val width = cell * weeks + gap * (weeks - 1)
-    val height = monthH + cell * 7 + gap * 6
-
-    val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(fontSize = 11.sp, color = c.mutedForeground)
-    val scroll = rememberScrollState()
-    LaunchedEffect(data.days.size) {
-        snapshotFlow { scroll.maxValue }.first { it > 0 && it < Int.MAX_VALUE }
-        scroll.scrollTo(scroll.maxValue)
-    }
-
-    Row {
-        // 요일 라벨 (월·수·금)
-        // 그래프 쪽 여백만큼 줄여서 라벨과 첫 열 사이 간격은 그대로
-        Column(Modifier.padding(top = monthH, end = 6.dp - outlineOverhang), verticalArrangement = Arrangement.spacedBy(gap)) {
-            for (row in 0 until 7) {
-                Box(Modifier.height(cell), contentAlignment = Alignment.CenterStart) {
-                    if (row % 2 == 1) {
+    val nf = remember { NumberFormat.getIntegerInstance() }
+    val shape = RoundedCornerShape(percent = (CELL_RADIUS * 100).toInt())
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (back in 6 downTo 0) {
+            val date = today.minusDays(back.toLong())
+            val day = data.byDate[date]
+            val count = day?.count ?: 0
+            val isToday = back == 0
+            val label = if (isToday) stringResource(R.string.today) else date.dayOfWeek.getDisplayName(JTextStyle.SHORT, Locale.getDefault())
+            val spoken = if (count == 0) stringResource(R.string.no_contributions) else pluralResource(R.plurals.value_contributions, count, nf.format(count))
+            Column(
+                Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "$label, $spoken" },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val fill = Color(levels[if (count == 0) 0 else (day?.level ?: 1).coerceIn(1, 4)])
+                val emptyToday = isToday && count == 0
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .then(if (emptyToday) Modifier.dashedOutline(c.mutedForeground) else Modifier.clip(shape).background(fill)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (count > 0) {
                         Text(
-                            DayOfWeek.of(if (row == 0) 7 else row).getDisplayName(JTextStyle.SHORT, Locale.getDefault()),
-                            style = labelStyle,
+                            nf.format(count),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR),
+                            color = readableOn(fill),
                         )
                     }
                 }
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Medium),
+                    color = if (isToday) c.foreground else c.mutedForeground,
+                    maxLines = 1,
+                )
             }
         }
-        Box(Modifier.horizontalScroll(scroll)) {
+    }
+}
+
+/** 점선 테두리 (모서리는 잔디 칸과 같게) */
+private fun Modifier.dashedOutline(color: Color): Modifier = drawBehind {
+    val stroke = 1.5.dp.toPx()
+    val inset = stroke / 2
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(inset, inset),
+        size = Size(size.width - stroke, size.height - stroke),
+        cornerRadius = CornerRadius(size.minDimension * CELL_RADIUS),
+        style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
+    )
+}
+
+/**
+ * 최근 12개월을 벽걸이 달력처럼: 한 달씩 작은 달력(7열)으로 세 달씩 네 줄.
+ * 달 이름 옆에 그달 합계를 적고, 가장 많은 달은 진하게. 오늘 이후의 날은 테두리만 그려
+ * 이번 달이 어디까지 왔는지 보인다. 칸을 누르면 onSelect 로 그날을 알려준다.
+ */
+@Composable
+fun YearCalendar(
+    data: ContributionData,
+    levels: IntArray,
+    today: LocalDate,
+    selected: LocalDate?,
+    onSelect: (LocalDate) -> Unit,
+) {
+    val thisMonth = YearMonth.from(today)
+    val months = remember(thisMonth) { (11 downTo 0).map { thisMonth.minusMonths(it.toLong()) } }
+    val totals = remember(data, thisMonth) {
+        months.associateWith { ym -> data.days.filter { YearMonth.from(it.date) == ym }.sumOf { it.count } }
+    }
+    val best = totals.maxByOrNull { it.value }?.takeIf { it.value > 0 }?.key
+    val firstDay = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
+    val monthFormat = remember { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMM")) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        months.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                row.forEach { ym ->
+                    MonthBlock(
+                        Modifier.weight(1f), ym, ym.format(monthFormat), totals[ym] ?: 0, ym == best,
+                        data, levels, today, selected, firstDay, onSelect,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthBlock(
+    modifier: Modifier,
+    month: YearMonth,
+    label: String,
+    total: Int,
+    isBest: Boolean,
+    data: ContributionData,
+    levels: IntArray,
+    today: LocalDate,
+    selected: LocalDate?,
+    firstDay: java.time.DayOfWeek,
+    onSelect: (LocalDate) -> Unit,
+) {
+    val c = AppTheme.colors
+    val nf = remember { NumberFormat.getIntegerInstance() }
+    val totalText = nf.format(total)
+    val spoken = pluralResource(R.plurals.value_contributions, total, totalText)
+    Column(modifier.semantics(mergeDescendants = true) { contentDescription = "$label, $spoken" }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = c.foreground, maxLines = 1, modifier = Modifier.weight(1f))
+            Text(
+                totalText,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFeatureSettings = TABULAR,
+                    fontWeight = if (isBest) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = if (isBest) c.foreground else c.mutedForeground,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val gap = 2.dp
+            val cell = (maxWidth - gap * 6) / 7
+            // 1일이 몇 번째 칸에서 시작하는지 (그 지역의 한 주 첫날 기준)
+            val offset = (month.atDay(1).dayOfWeek.value - firstDay.value + 7) % 7
             Canvas(
                 Modifier
-                    .padding(horizontal = outlineOverhang)
-                    .size(width, height)
-                    .pointerInput(data) {
+                    .fillMaxWidth()
+                    // 모든 달을 6주 높이로 맞춰 줄마다 달력 위치가 가지런하게
+                    .height(cell * 6 + gap * 5)
+                    .pointerInput(month) {
                         detectTapGestures { o ->
                             val step = (cell + gap).toPx()
-                            val col = (o.x / step).toInt()
-                            val row = ((o.y - monthH.toPx()) / step).toInt()
-                            if (o.y < monthH.toPx() || row !in 0..6) return@detectTapGestures
-                            val date = first.plusWeeks(col.toLong()).plusDays(row.toLong())
-                            onSelect(data.byDate[date])
+                            val index = (o.y / step).toInt() * 7 + (o.x / step).toInt() - offset
+                            if (index in 0 until month.lengthOfMonth()) {
+                                val date = month.atDay(index + 1)
+                                if (!date.isAfter(today)) onSelect(date)
+                            }
                         }
                     },
             ) {
                 val cellPx = cell.toPx()
                 val step = (cell + gap).toPx()
-                val top = monthH.toPx()
-                val radius = CornerRadius(cellPx * 0.22f)
-
-                // 월 라벨: 월이 바뀌는 열 위에, 이전 라벨과 겹치지 않을 때만
-                var lastLabelEnd = -1f
-                for (col in 0 until weeks) {
-                    val d = first.plusWeeks(col.toLong())
-                    if (col != 0 && d.month == d.minusWeeks(1).month) continue
-                    if (col == 0 && d.dayOfMonth > 21) continue
-                    val label = measurer.measure(d.month.getDisplayName(JTextStyle.SHORT, Locale.getDefault()), labelStyle)
-                    val x = col * step
-                    // 이전 라벨과 겹치거나 그래프 오른쪽 끝을 넘으면(가로 스크롤 영역이 잘라냄) 생략
-                    if (x < lastLabelEnd + 6f || x + label.size.width > size.width) continue
-                    drawText(label, topLeft = Offset(x, 0f))
-                    lastLabelEnd = x + label.size.width
-                }
-
-                for (col in 0 until weeks) {
-                    for (row in 0 until 7) {
-                        val date = first.plusWeeks(col.toLong()).plusDays(row.toLong())
-                        if (date.isAfter(last)) continue
-                        val day = data.byDate[date]
-                        val topLeft = Offset(col * step, top + row * step)
-                        drawRoundRect(Color(levels[day?.level ?: 0]), topLeft, Size(cellPx, cellPx), radius)
-                        if (date == selected) {
-                            val inset = outlineInset.toPx()
-                            drawRoundRect(
-                                c.foreground,
-                                topLeft - Offset(inset, inset),
-                                Size(cellPx + inset * 2, cellPx + inset * 2),
-                                CornerRadius(cellPx * 0.3f),
-                                style = Stroke(width = outlineWidth.toPx()),
-                            )
-                        }
+                val radius = CornerRadius(cellPx * CELL_RADIUS)
+                val hairline = 1.dp.toPx()
+                for (d in 1..month.lengthOfMonth()) {
+                    val date = month.atDay(d)
+                    val i = offset + d - 1
+                    val topLeft = Offset((i % 7) * step, (i / 7) * step)
+                    if (date.isAfter(today)) {
+                        drawRoundRect(
+                            c.border, topLeft + Offset(hairline / 2, hairline / 2), Size(cellPx - hairline, cellPx - hairline),
+                            radius, style = Stroke(hairline),
+                        )
+                        continue
+                    }
+                    drawRoundRect(Color(levels[data.byDate[date]?.level ?: 0]), topLeft, Size(cellPx, cellPx), radius)
+                    if (date == selected) {
+                        val ring = 1.5.dp.toPx()
+                        val out = 1.dp.toPx() + ring / 2
+                        drawRoundRect(
+                            c.foreground, topLeft - Offset(out, out), Size(cellPx + out * 2, cellPx + out * 2),
+                            CornerRadius(cellPx * 0.3f), style = Stroke(ring),
+                        )
                     }
                 }
             }
@@ -173,89 +256,5 @@ fun HeatmapLegend(levels: IntArray) {
         levels.forEach { Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(Color(it))) }
         Spacer(Modifier.width(2.dp))
         Text(stringResource(R.string.legend_more), style = MaterialTheme.typography.labelSmall, color = c.mutedForeground)
-    }
-}
-
-/**
- * 최근 12개월 월별 기여 막대 그래프. 가장 많은 달을 진한 색으로 강조한다.
- * 이번 달은 아직 진행 중이라 옅게 그려서, 지난달보다 갑자기 줄어든 것처럼 보이지 않게 한다
- */
-@Composable
-fun MonthlyBars(monthly: List<Pair<YearMonth, Int>>, barColor: Color, highlightColor: Color) {
-    val c = AppTheme.colors
-    val measurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(fontSize = 11.sp, color = c.mutedForeground)
-    val valueStyle = TextStyle(fontSize = 11.sp, color = c.foreground, fontWeight = FontWeight.Medium)
-    val maxValue = (monthly.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
-    val peak = monthly.indexOfFirst { it.second == maxValue }
-
-    val monthNames = monthly.map { it.first.month.getDisplayName(JTextStyle.SHORT, Locale.getDefault()) }
-    Canvas(
-        Modifier
-            .fillMaxWidth()
-            .height(150.dp)
-            .semantics { contentDescription = monthly.indices.joinToString(", ") { "${monthNames[it]} ${monthly[it].second}" } },
-    ) {
-        val labelH = 18.dp.toPx()
-        val valueH = 16.dp.toPx()
-        val chartH = size.height - labelH - valueH
-        val slot = size.width / monthly.size
-        val barW = slot * 0.56f
-        // 기준선
-        drawLine(c.border, Offset(0f, valueH + chartH), Offset(size.width, valueH + chartH), 1.dp.toPx())
-        monthly.forEachIndexed { i, (ym, value) ->
-            val isLast = i == monthly.lastIndex
-            val h = if (value == 0) 0f else (chartH * value / maxValue).coerceAtLeast(3.dp.toPx())
-            val x = i * slot + (slot - barW) / 2
-            val y = valueH + chartH - h
-            if (h > 0f) {
-                drawRoundRect(
-                    when {
-                        i == peak -> highlightColor
-                        isLast -> barColor.copy(alpha = 0.45f)
-                        else -> barColor
-                    },
-                    Offset(x, y), Size(barW, h),
-                    CornerRadius(4.dp.toPx()),
-                )
-            }
-            if (i == peak || isLast) {
-                val t = measurer.measure(value.toString(), if (i == peak) valueStyle else labelStyle)
-                drawText(t, topLeft = Offset(x + barW / 2 - t.size.width / 2, y - t.size.height - 2.dp.toPx()))
-            }
-            val label = measurer.measure(monthNames[i], labelStyle)
-            drawText(label, topLeft = Offset(i * slot + slot / 2 - label.size.width / 2, size.height - label.size.height))
-        }
-    }
-}
-
-/** 요일별 기여 비율 막대 (일~토) */
-@Composable
-fun WeekdayBars(weekdays: IntArray, barColor: Color, highlightColor: Color) {
-    val c = AppTheme.colors
-    val total = weekdays.sum().coerceAtLeast(1)
-    val max = weekdays.maxOrNull()?.coerceAtLeast(1) ?: 1
-    val names = (0 until 7).map { DayOfWeek.of(if (it == 0) 7 else it).getDisplayName(JTextStyle.SHORT, Locale.getDefault()) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        weekdays.forEachIndexed { i, v ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(names[i], style = MaterialTheme.typography.labelMedium, color = c.mutedForeground, modifier = Modifier.width(36.dp))
-                Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(c.border.copy(alpha = 0.45f))) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(v.toFloat() / max)
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(if (v == max) highlightColor else barColor),
-                    )
-                }
-                Text(
-                    "${(v * 100f / total).toInt()}%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = c.foreground,
-                    modifier = Modifier.width(44.dp).padding(start = 8.dp),
-                )
-            }
-        }
     }
 }

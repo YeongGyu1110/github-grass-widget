@@ -21,8 +21,6 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ghwidget.app.data.PaletteId
-import com.ghwidget.app.widget.Palette
 
 /**
  * 색은 GitHub 화면(Primer)과 같은 값을 쓴다. 위젯 팔레트(widget/Palette)도 같은 바탕·글자색이라
@@ -30,7 +28,7 @@ import com.ghwidget.app.widget.Palette
  *
  * - background: 화면 바탕 (라이트 흰색, 다크 #0D1117)
  * - surface: 한 단계 들어간 면 (미리보기 바탕, 선택 컨트롤 바탕)
- * - accent: GitHub 잔디 초록. 주요 버튼·스위치·슬라이더에만 쓴다
+ * - accent: GitHub 초록 버튼 색. 주요 버튼·스위치·슬라이더에만 쓴다
  */
 @Immutable
 data class AppColors(
@@ -66,13 +64,13 @@ private fun dark(accent: Color) = AppColors(
     border = Color(0xFF3D444D),
     mutedForeground = Color(0xFF9198A1),
     accent = accent,
-    onAccent = Color(0xFF0D1117),
+    onAccent = Color.White,
     destructive = Color(0xFFF85149),
     destructiveMuted = Color(0xFF25171C),
     isDark = true,
 )
 
-val LocalAppColors = staticCompositionLocalOf { light(Color(0xFF216E39)) }
+val LocalAppColors = staticCompositionLocalOf { light(Color(0xFF1F883D)) }
 
 object AppTheme {
     val colors: AppColors @Composable get() = LocalAppColors.current
@@ -108,11 +106,10 @@ private val typography = Typography().let { t ->
 }
 
 /**
- * 강조색: GitHub 잔디 초록. 라이트는 가장 진한 단계(흰 글자), 다크는 3단계(짙은 글자). 둘 다 글자와 대비 4.5:1 이상.
+ * 강조색: GitHub 의 초록 버튼 색 (라이트 #1F883D, 다크 #238636). 둘 다 흰 글자와 대비 4.5:1 이상.
  * 색을 고르는 건 배경화면에 맞춰야 하는 위젯뿐이고, 앱 화면은 GitHub 색 그대로 둔다
  */
-private fun accentOf(dark: Boolean): Color =
-    Color(Palette.of(PaletteId.GREEN, dark).levels[if (dark) 3 else 4])
+private fun accentOf(dark: Boolean): Color = if (dark) Color(0xFF238636) else Color(0xFF1F883D)
 
 /** 상태 표시줄·내비게이션 바는 투명하게, 아이콘 색은 화면 밝기에 맞춘다 */
 fun ComponentActivity.matchSystemBars(dark: Boolean) {

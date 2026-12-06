@@ -59,23 +59,27 @@
         <item quantity="one">%1$s contribution</item>
         <item quantity="other">%1$s contributions</item>
     </plurals>
-    <plurals name="value_days">
-        <item quantity="one">%1$d day</item>
-        <item quantity="other">%1$d days</item>
-    </plurals>
-    <string name="stat_today">Today</string>
-    <string name="stat_current_streak">Current streak</string>
-    <string name="stat_longest_streak">Longest streak</string>
-    <string name="stat_best_day">Best day</string>
-    <!-- "14 contributions on Dec 1" -->
-    <string name="stat_best_day_value">%2$s on %1$s</string>
-    <string name="stat_active_days">Active days</string>
-    <string name="stat_daily_average">Daily average</string>
-    <string name="stat_daily_average_value">%1$s</string>
-    <string name="stat_no_record">None yet</string>
-    <string name="monthly_title">By month</string>
-    <string name="weekday_title">By day of the week</string>
     <string name="loading_contributions">Loading contributions…</string>
+
+    <!-- 연속 기록: 큰 숫자 옆 ("47 days in a row") -->
+    <plurals name="streak_unit">
+        <item quantity="one">day in a row</item>
+        <item quantity="other">days in a row</item>
+    </plurals>
+    <plurals name="streak_best">
+        <item quantity="one">Longest %1$d day</item>
+        <item quantity="other">Longest %1$d days</item>
+    </plurals>
+    <string name="streak_is_best">Your longest yet</string>
+    <plurals name="today_done">
+        <item quantity="one">%1$s contribution today</item>
+        <item quantity="other">%1$s contributions today</item>
+    </plurals>
+    <string name="today_empty">No contributions yet today</string>
+    <string name="today_left">%1$s left until midnight</string>
+    <string name="reminder_dashboard">Next reminder check: %1$s</string>
+    <string name="today">Today</string>
+    <string name="no_contributions">No contributions</string>
 
     <!-- 대시보드의 위젯 추가 + 위젯 설정 (홈 화면에서 위젯을 길게 누르고 '설정') -->
     <string name="field_theme">Theme</string>

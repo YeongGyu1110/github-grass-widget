@@ -52,22 +52,24 @@
     <plurals name="value_contributions">
         <item quantity="other">%1$s회</item>
     </plurals>
-    <plurals name="value_days">
-        <item quantity="other">%1$d일</item>
-    </plurals>
-    <string name="stat_today">오늘</string>
-    <string name="stat_current_streak">연속 기여</string>
-    <string name="stat_longest_streak">최장 연속</string>
-    <string name="stat_best_day">가장 많이 한 날</string>
-    <!-- "12월 1일, 14회" -->
-    <string name="stat_best_day_value">%1$s, %2$s</string>
-    <string name="stat_active_days">기여한 날</string>
-    <string name="stat_daily_average">하루 평균</string>
-    <string name="stat_daily_average_value">%1$s회</string>
-    <string name="stat_no_record">없음</string>
-    <string name="monthly_title">월별</string>
-    <string name="weekday_title">요일별</string>
     <string name="loading_contributions">기여 기록을 불러오는 중…</string>
+
+    <!-- 연속 기록: 큰 숫자 옆 ("47일 연속") -->
+    <plurals name="streak_unit">
+        <item quantity="other">일 연속</item>
+    </plurals>
+    <plurals name="streak_best">
+        <item quantity="other">최장 %1$d일</item>
+    </plurals>
+    <string name="streak_is_best">최장 기록</string>
+    <plurals name="today_done">
+        <item quantity="other">오늘 %1$s회 기여했어요</item>
+    </plurals>
+    <string name="today_empty">오늘은 아직 기여가 없어요</string>
+    <string name="today_left">자정까지 %1$s 남았어요</string>
+    <string name="reminder_dashboard">다음 잔디 알림 확인: %1$s</string>
+    <string name="today">오늘</string>
+    <string name="no_contributions">기여 없음</string>
 
     <!-- 대시보드의 위젯 추가 + 위젯 설정 (홈 화면에서 위젯을 길게 누르고 '설정') -->
     <string name="field_theme">테마</string>

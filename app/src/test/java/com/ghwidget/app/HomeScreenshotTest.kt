@@ -1,23 +1,29 @@
 package com.ghwidget.app
 
 import android.graphics.Bitmap
+import android.text.format.DateFormat
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.semantics.getOrNull
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.temporal.WeekFields
+import java.util.Locale
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.core.view.drawToBitmap
 import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.data.ContributionDay
 import com.ghwidget.app.data.GitHubAuth
-import com.ghwidget.app.widget.Palette
 import com.ghwidget.app.data.PaletteId
 import com.ghwidget.app.data.Settings
 import com.ghwidget.app.data.WidgetStyle
 import com.ghwidget.app.ui.Account
-import com.ghwidget.app.ui.charts.ContributionHeatmap
 import com.ghwidget.app.ui.HomeActions
 import com.ghwidget.app.ui.MainScreen
 import com.ghwidget.app.ui.HomeState
@@ -172,16 +178,34 @@ class HomeScreenshotTest {
 
     @Test fun loadingLight() = shoot("loading_light", false, base.copy(account = Account.SignedIn("octocat"), refreshing = true))
 
-    /** 이번 주(맨 오른쪽 열) 칸을 고른 그래프: 선택 테두리 오른쪽이 잘리지 않아야 한다 */
-    @Test fun heatmapSelectedThisWeek() {
-        val data = sampleData()
+    /** 오늘 아직 기여가 없으면: 오늘 칸은 점선, 자정까지 남은 시간과 다음 잔디 알림 확인 시각 */
+    @Test fun todayEmptyLight() = shoot("today_empty_light", false,
+        signedIn.copy(
+            data = sampleData().let { d -> d.copy(days = d.days.dropLast(1) + d.days.last().copy(count = 0, level = 0)) },
+            settings = Settings(reminderEnabled = true),
+            reminderNextAt = System.currentTimeMillis() + 3_600_000L,
+        ))
+
+    @Test fun todayEmptyDark() = shoot("today_empty_dark", true,
+        signedIn.copy(data = sampleData().let { d -> d.copy(days = d.days.dropLast(1) + d.days.last().copy(count = 0, level = 0)) }))
+
+    /** 1년 달력에서 이번 달 1일을 누른 화면: 고른 칸 테두리와 위의 요약 줄 */
+    @Test fun yearCalendarSelected() {
         compose.setContent {
-            AppTheme(darkTheme = false) {
-                Box(Modifier.width(400.dp).padding(16.dp)) {
-                    ContributionHeatmap(data, Palette.of(PaletteId.GREEN, dark = false).levels, data.lastDate) {}
-                }
-            }
+            AppTheme(darkTheme = false) { MainScreen(signedIn.copy(widgetPlaced = true), HomeActions()) }
         }
-        capture("heatmap_selected_this_week")
+        val month = YearMonth.now()
+        val label = month.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMM")))
+        val col = (month.atDay(1).dayOfWeek.value - WeekFields.of(Locale.getDefault()).firstDayOfWeek.value + 7) % 7
+        compose.onNode(SemanticsMatcher("month $label") {
+            it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.startsWith("$label,") == true
+        }).performTouchInput {
+            // 달 블록 아래쪽이 6주 높이의 달력: 1일 칸의 가운데를 누른다
+            val gap = 2.dp.toPx()
+            val cell = (width - gap * 6) / 7
+            click(Offset(col * (cell + gap) + cell / 2, height - (cell * 6 + gap * 5) + cell / 2))
+        }
+        compose.onNodeWithText("칸을 누르면 그날 기여 수가 보여요").assertDoesNotExist()
+        capture("year_calendar_selected")
     }
 }

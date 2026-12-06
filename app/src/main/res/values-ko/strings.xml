@@ -73,7 +73,6 @@
     </plurals>
     <string name="today_empty">오늘은 아직 기여가 없어요</string>
     <string name="today_left">자정까지 %1$s 남았어요</string>
-    <string name="reminder_dashboard">다음 잔디 알림 확인: %1$s</string>
     <string name="today">오늘</string>
     <string name="no_contributions">기여 없음</string>
 
@@ -106,6 +105,10 @@
     <string name="reminder_toggle">오늘 기여가 없으면 알림</string>
     <string name="reminder_toggle_off_desc">늦은 시간까지 오늘 칸이 비어 있으면 몇 번에 나눠 알려요</string>
     <string name="reminder_next_check">다음 확인: %1$s</string>
+    <!-- 잔디 화면의 알림 한 줄 (%1$s: 첫 알림 시각, 예: 21시) -->
+    <string name="reminder_row_off">꺼져 있어요</string>
+    <string name="reminder_row_every_30">%1$s부터 30분마다</string>
+    <string name="reminder_row_every_60">%1$s부터 1시간마다</string>
     <string name="notif_off_title">알림 권한이 꺼져 있어요</string>
     <string name="notif_off_body">권한을 켜야 잔디 알림을 받을 수 있어요.</string>
     <string name="open_notification_settings">알림 설정 열기</string>

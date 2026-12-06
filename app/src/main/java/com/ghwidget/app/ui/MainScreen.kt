@@ -1,6 +1,5 @@
 package com.ghwidget.app.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -52,8 +51,9 @@ private const val FADE_OUT_MS = 150
 private const val FADE_IN_MS = 220
 
 /**
- * 로그인 전에는 소개·로그인 화면. 로그인 후에는 잔디 화면 하나이고, 그 위에 설정(오른쪽 위 버튼)이나
- * 한 달 크게 보기(1년 달력에서 달을 누름)를 연다. 뒤로 가면 잔디 화면의 보던 자리로 돌아온다.
+ * 로그인 전에는 소개·로그인 화면. 로그인 후에는 잔디 화면 하나이고, 그 위로
+ * 한 달 크게 보기(1년 달력에서 달을 누름)를 열거나, 아래에서 시트를 올린다:
+ * 잔디 알림(잔디 화면의 알림 줄), 설정(오른쪽 위 톱니바퀴: 계정·버전).
  * 위젯 모양은 앱이 아니라 홈 화면의 위젯 설정(WidgetConfigActivity)에서 바꾼다.
  *
  * 한 달 화면은 누른 달 블록이 커지며 열리고, 돌아갈 때는 마지막으로 본 달의 블록으로 줄어든 뒤
@@ -61,18 +61,18 @@ private const val FADE_IN_MS = 220
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun MainScreen(state: HomeState, actions: HomeActions, startInSettings: Boolean = false) {
+fun MainScreen(state: HomeState, actions: HomeActions) {
     if (state.account !is Account.SignedIn) {
         OnboardingScreen(state, actions)
         return
     }
-    var settingsOpen by rememberSaveable { mutableStateOf(startInSettings) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var reminderOpen by rememberSaveable { mutableStateOf(false) }
     var screen by rememberSaveable { mutableStateOf(Screen.DASHBOARD) }
     // 열려 있는 달, 닫은 뒤에는 마지막으로 본 달 (잔디 화면에서 그 블록으로 돌아가 밝힌다)
     var month by rememberSaveable { mutableStateOf<String?>(null) }
     // 한 달 화면에서 막 돌아왔음: 그 달 블록을 보이는 자리로 가져와 잠깐 밝힌다
     var returned by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = settingsOpen) { settingsOpen = false }
     // 잔디 화면은 다른 화면을 여는 동안 사라지므로 스크롤 위치를 여기서 들고 있는다
     val dashboardScroll = rememberScrollState()
     val data = state.data
@@ -88,7 +88,7 @@ fun MainScreen(state: HomeState, actions: HomeActions, startInSettings: Boolean 
     val transitionState = remember { SeekableTransitionState(screen) }
     var backProgress by remember { mutableFloatStateOf(0f) }
     var inPredictiveBack by remember { mutableStateOf(false) }
-    PredictiveBackHandler(enabled = !settingsOpen && screen == Screen.MONTH) { events ->
+    PredictiveBackHandler(enabled = screen == Screen.MONTH) { events ->
         try {
             backProgress = 0f
             inPredictiveBack = true
@@ -120,10 +120,6 @@ fun MainScreen(state: HomeState, actions: HomeActions, startInSettings: Boolean 
     val linkCalendars = LocalSharedElementsEnabled.current
 
     Box(Modifier.fillMaxSize().background(AppTheme.colors.background)) {
-        if (settingsOpen) {
-            SettingsScreen(state, actions, onBack = { settingsOpen = false })
-            return@Box
-        }
         SharedTransitionLayout(Modifier.fillMaxSize()) {
             transition.AnimatedContent(
                 transitionSpec = {
@@ -147,6 +143,7 @@ fun MainScreen(state: HomeState, actions: HomeActions, startInSettings: Boolean 
                         else -> DashboardScreen(
                             state, actions, dashboardScroll,
                             onOpenSettings = { settingsOpen = true },
+                            onOpenReminder = { reminderOpen = true },
                             monthLink = MonthLink(
                                 linked = open,
                                 highlight = open.takeIf { returned },
@@ -163,6 +160,8 @@ fun MainScreen(state: HomeState, actions: HomeActions, startInSettings: Boolean 
             }
         }
     }
+    if (settingsOpen) SettingsSheet(state, actions, onDismiss = { settingsOpen = false })
+    if (reminderOpen) ReminderSheet(state, actions, onDismiss = { reminderOpen = false })
 }
 
 /** 화면 공통 틀: 세로 스크롤 + 좌우 여백 + 간격. 내용은 내비게이션 바 밑까지 스크롤된다 */

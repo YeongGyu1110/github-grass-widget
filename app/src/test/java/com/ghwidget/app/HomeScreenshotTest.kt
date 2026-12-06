@@ -2,8 +2,16 @@ package com.ghwidget.app
 
 import android.graphics.Bitmap
 import android.text.format.DateFormat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.performClick
@@ -27,6 +35,9 @@ import com.ghwidget.app.ui.HomeActions
 import com.ghwidget.app.ui.MainScreen
 import com.ghwidget.app.ui.HomeState
 import com.ghwidget.app.ui.LocalSharedElementsEnabled
+import com.ghwidget.app.ui.ReminderContent
+import com.ghwidget.app.ui.SettingsContent
+import com.ghwidget.app.ui.components.PagePadding
 import com.ghwidget.app.ui.WidgetSettingsScreen
 import com.ghwidget.app.ui.theme.AppTheme
 import org.junit.Rule
@@ -63,9 +74,26 @@ class HomeScreenshotTest {
         return ContributionData("octocat", days, days.sumOf { it.count }, System.currentTimeMillis() - 4 * 60_000)
     }
 
-    private fun shoot(name: String, dark: Boolean, state: HomeState, inSettings: Boolean = false) {
+    private fun shoot(name: String, dark: Boolean, state: HomeState) {
         compose.setContent {
-            AppScreen(dark) { MainScreen(state, HomeActions(), startInSettings = inSettings) }
+            AppScreen(dark) { MainScreen(state, HomeActions()) }
+        }
+        capture(name)
+    }
+
+    /**
+     * 아래에서 올라오는 시트의 내용. 시트는 따로 창(window)으로 떠서 앱 화면 캡처에 담기지 않으므로
+     * 시트 안에 들어가는 내용만 같은 여백으로 그린다
+     */
+    private fun shootSheet(name: String, dark: Boolean, content: @Composable ColumnScope.() -> Unit) {
+        compose.setContent {
+            AppScreen(dark) {
+                Column(
+                    Modifier.fillMaxSize().background(AppTheme.colors.background).padding(horizontal = PagePadding, vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                    content = content,
+                )
+            }
         }
         capture(name)
     }
@@ -133,26 +161,30 @@ class HomeScreenshotTest {
 
     @Test fun widgetSettingsTall() = shootWidgetSettings("widget_settings_4x4", false, widthDp = 340f, heightDp = 340f)
 
-    @Test fun settingsTabLight() = shoot("settings_light", false,
-        base.copy(account = Account.SignedIn("octocat"), data = sampleData()), inSettings = true)
+    /** 설정 시트 (톱니바퀴): 계정과 버전 */
+    @Test fun settingsSheetLight() = shootSheet("settings_light", false) { SettingsContent(signedIn, HomeActions()) }
 
-    @Test fun settingsTabDark() = shoot("settings_dark", true,
-        base.copy(account = Account.SignedIn("octocat"), data = sampleData()), inSettings = true)
+    @Test fun settingsSheetDark() = shootSheet("settings_dark", true) { SettingsContent(signedIn, HomeActions()) }
 
-    @Test fun settingsReminderLight() = shoot("settings_reminder_light", false,
-        base.copy(
-            account = Account.SignedIn("octocat"), data = sampleData(),
-            settings = Settings(reminderEnabled = true, reminderStartHour = 21, reminderIntervalMin = 30),
-            reminderNextAt = System.currentTimeMillis() + 3_600_000L,
-        ),
-        inSettings = true,
-    )
+    /** 잔디 알림 시트 (잔디 화면의 알림 줄) */
+    @Test fun reminderSheetLight() = shootSheet("reminder_on_light", false) { ReminderContent(reminderOn, HomeActions()) }
+
+    @Test fun reminderSheetOffLight() = shootSheet("reminder_off_light", false) { ReminderContent(signedIn, HomeActions()) }
 
     private val signedIn get() = base.copy(account = Account.SignedIn("octocat"), data = sampleData())
 
-    /** 잔디 알림을 켰는데 알림 권한이 꺼져 있으면 안내와 설정 열기 버튼 */
-    @Test fun settingsNotificationsOff() = shoot("settings_notifications_off", false,
-        signedIn.copy(settings = Settings(reminderEnabled = true), notificationsAllowed = false), inSettings = true)
+    private val reminderOn get() = signedIn.copy(
+        settings = Settings(reminderEnabled = true, reminderStartHour = 21, reminderIntervalMin = 30),
+        reminderNextAt = System.currentTimeMillis() + 3_600_000L,
+    )
+
+    /** 잔디 알림을 켰는데 알림 권한이 꺼져 있으면 안내와 설정 열기 버튼 (잔디 화면의 알림 줄도 경고) */
+    @Test fun reminderNotificationsOff() = shootSheet("reminder_notifications_off", false) {
+        ReminderContent(signedIn.copy(settings = Settings(reminderEnabled = true), notificationsAllowed = false), HomeActions())
+    }
+
+    @Test fun dashboardNotificationsOff() = shoot("dashboard_notifications_off", false,
+        signedIn.copy(settings = Settings(reminderEnabled = true), notificationsAllowed = false, widgetPlaced = true))
 
     /** 첫 동기화가 실패하면 스피너 대신 이유와 다시 시도 버튼 */
     @Test fun firstSyncFailedLight() = shoot("first_sync_failed_light", false,
@@ -178,14 +210,11 @@ class HomeScreenshotTest {
     fun widgetSettingsEnglish() = shootWidgetSettings("en_widget_settings_light", false)
 
     @Test @Config(qualifiers = "en-w400dp-h1700dp-xhdpi")
-    fun settingsReminderEnglish() = shoot("en_settings_reminder_light", false,
-        base.copy(
-            account = Account.SignedIn("octocat"), data = sampleData(),
-            settings = Settings(reminderEnabled = true, reminderStartHour = 21, reminderIntervalMin = 30),
-            reminderNextAt = System.currentTimeMillis() + 3_600_000L,
-        ),
-        inSettings = true,
-    )
+    fun reminderSheetEnglish() = shootSheet("en_reminder_on_light", false) { ReminderContent(reminderOn, HomeActions()) }
+
+    @Test @Config(qualifiers = "en-w400dp-h1700dp-xhdpi")
+    fun todayEmptyEnglish() = shoot("en_today_empty_light", false,
+        reminderOn.copy(data = sampleData().let { d -> d.copy(days = d.days.dropLast(1) + d.days.last().copy(count = 0, level = 0)) }))
 
     @Test fun loadingLight() = shoot("loading_light", false, base.copy(account = Account.SignedIn("octocat"), refreshing = true))
 

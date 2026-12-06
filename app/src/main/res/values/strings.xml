@@ -83,7 +83,6 @@
     </plurals>
     <string name="today_empty">No contributions yet today</string>
     <string name="today_left">%1$s left until midnight</string>
-    <string name="reminder_dashboard">Next reminder check: %1$s</string>
     <string name="today">Today</string>
     <string name="no_contributions">No contributions</string>
 
@@ -116,6 +115,10 @@
     <string name="reminder_toggle">Remind me if I haven\'t contributed today</string>
     <string name="reminder_toggle_off_desc">A few reminders if today is still empty late in the day</string>
     <string name="reminder_next_check">Next check: %1$s</string>
+    <!-- 잔디 화면의 알림 한 줄 (%1$s: 첫 알림 시각, 예: 9 PM) -->
+    <string name="reminder_row_off">Off</string>
+    <string name="reminder_row_every_30">Every 30 min from %1$s</string>
+    <string name="reminder_row_every_60">Every hour from %1$s</string>
     <string name="notif_off_title">Notifications are off</string>
     <string name="notif_off_body">Allow notifications to get contribution reminders.</string>
     <string name="open_notification_settings">Open notification settings</string>

@@ -37,13 +37,13 @@ import com.ghwidget.app.ui.components.Alert
 import com.ghwidget.app.ui.components.AppButton
 import com.ghwidget.app.ui.components.AppIcons
 import com.ghwidget.app.ui.components.ButtonVariant
+import com.ghwidget.app.ui.components.ListRow
 import com.ghwidget.app.ui.components.Spinner
 import com.ghwidget.app.ui.theme.AppTheme
 import com.ghwidget.app.ui.theme.TABULAR
 import com.ghwidget.app.widget.Palette
 import java.text.NumberFormat
 import java.time.LocalDate
-import java.time.YearMonth
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.text.TextStyle
@@ -55,7 +55,9 @@ import com.ghwidget.app.ui.charts.YearCalendar
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,6 +67,7 @@ fun DashboardScreen(
     actions: HomeActions,
     scrollState: ScrollState,
     onOpenSettings: () -> Unit,
+    onOpenReminder: () -> Unit,
     monthLink: MonthLink,
 ) {
     val c = AppTheme.colors
@@ -104,7 +107,7 @@ fun DashboardScreen(
             when {
                 data != null && data.days.isNotEmpty() -> {
                     if (state.error != null) Alert(stringResource(R.string.sync_failed), state.error)
-                    Dashboard(data, state, monthLink)
+                    Dashboard(data, state, monthLink, onOpenReminder)
                 }
                 // 첫 동기화가 실패했으면 "불러오는 중"을 띄워 두지 않고 이유와 다시 시도 버튼을 보여준다
                 state.error != null && !state.refreshing -> FirstSyncFailed(state.error, actions.onRefresh)
@@ -119,7 +122,7 @@ fun DashboardScreen(
  * 이 앱의 일은 위젯과 연속 기록 알림이라, 열자마자 오늘 칸을 채웠는지부터 보이게 한다.
  */
 @Composable
-private fun Dashboard(data: ContributionData, state: HomeState, monthLink: MonthLink) {
+private fun Dashboard(data: ContributionData, state: HomeState, monthLink: MonthLink, onOpenReminder: () -> Unit) {
     val c = AppTheme.colors
     val levels = Palette.of(PaletteId.GREEN, dark = c.isDark).levels
     // 자정까지 남은 시간을 보여주므로 1분마다 다시 그린다
@@ -135,8 +138,9 @@ private fun Dashboard(data: ContributionData, state: HomeState, monthLink: Month
     Column {
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             StreakHeader(data, today)
-            TodayStatus(data, today, now, state)
+            TodayStatus(data, today, now)
             WeekStrip(data, levels, today)
+            ReminderRow(state, todayEmpty = (data.byDate[today]?.count ?: 0) == 0, onClick = onOpenReminder)
         }
         Spacer(Modifier.height(44.dp))
         YearSection(data, levels, today, monthLink)
@@ -176,12 +180,9 @@ private fun StreakHeader(data: ContributionData, today: LocalDate) {
     }
 }
 
-/**
- * 오늘 한 줄: 기여했으면 몇 번인지, 아니면 자정까지 남은 시간(연속 기록이 걸려 있을 때).
- * 잔디 알림을 켜 두었으면 다음 확인 시각도
- */
+/** 오늘 한 줄: 기여했으면 몇 번인지, 아니면 자정까지 남은 시간(연속 기록이 걸려 있을 때) */
 @Composable
-private fun TodayStatus(data: ContributionData, today: LocalDate, now: LocalDateTime, state: HomeState) {
+private fun TodayStatus(data: ContributionData, today: LocalDate, now: LocalDateTime) {
     val c = AppTheme.colors
     val nf = remember { NumberFormat.getIntegerInstance() }
     val count = data.byDate[today]?.count ?: 0
@@ -197,15 +198,46 @@ private fun TodayStatus(data: ContributionData, today: LocalDate, now: LocalDate
             val leftText = if (left >= 60) stringResource(R.string.left_hm, left / 60, left % 60) else stringResource(R.string.left_m, left)
             Text(stringResource(R.string.today_left, leftText), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR), color = c.mutedForeground)
         }
-        if (count == 0 && state.settings.reminderEnabled && state.reminderNextAt > 0) {
-            val next = Instant.ofEpochMilli(state.reminderNextAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
-            Text(
-                stringResource(R.string.reminder_dashboard, Reminders.describe(LocalContext.current, next)),
-                style = MaterialTheme.typography.bodySmall,
-                color = c.mutedForeground,
-            )
+    }
+}
+
+/**
+ * 잔디 알림 한 줄: 오늘 칸과 붙어 있는 기능이라 설정 깊숙이가 아니라 여기에 둔다.
+ * 켜져 있으면 언제부터 얼마마다인지(오늘 칸이 비어 있으면 다음 확인 시각도), 누르면 알림 시트
+ */
+@Composable
+private fun ReminderRow(state: HomeState, todayEmpty: Boolean, onClick: () -> Unit) {
+    val c = AppTheme.colors
+    val s = state.settings
+    val blocked = s.reminderEnabled && !state.notificationsAllowed
+    val status = when {
+        !s.reminderEnabled -> stringResource(R.string.reminder_row_off)
+        blocked -> stringResource(R.string.notif_off_title)
+        else -> {
+            val hour = LocalTime.of(s.reminderStartHour, 0).format(DateTimeFormatter.ofPattern(stringResource(R.string.reminder_hour_pattern)))
+            val schedule = stringResource(if (s.reminderIntervalMin <= 30) R.string.reminder_row_every_30 else R.string.reminder_row_every_60, hour)
+            if (todayEmpty && state.reminderNextAt > 0) {
+                val next = Instant.ofEpochMilli(state.reminderNextAt).atZone(ZoneId.systemDefault()).toLocalDateTime()
+                schedule + " · " + stringResource(R.string.reminder_next_check, Reminders.describe(LocalContext.current, next))
+            } else {
+                schedule
+            }
         }
     }
+    ListRow(
+        stringResource(R.string.reminder_title),
+        description = status,
+        descriptionColor = if (blocked) c.destructive else null,
+        showChevron = true,
+        onClick = onClick,
+        leading = {
+            Icon(
+                AppIcons.Bell, null,
+                tint = if (s.reminderEnabled && !blocked) c.foreground else c.mutedForeground,
+                modifier = Modifier.size(20.dp),
+            )
+        },
+    )
 }
 
 /** 최근 1년: 제목, 고른 날(또는 안내)과 범례, 달마다 작은 달력 */

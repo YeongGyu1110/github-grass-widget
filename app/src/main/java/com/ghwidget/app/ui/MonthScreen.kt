@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -22,8 +21,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +30,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,7 +44,9 @@ import com.ghwidget.app.ui.charts.CELL_RADIUS
 import com.ghwidget.app.ui.charts.cellOutline
 import com.ghwidget.app.ui.charts.HeatmapLegend
 import com.ghwidget.app.ui.charts.readableOn
+import com.ghwidget.app.ui.components.AppButton
 import com.ghwidget.app.ui.components.AppIcons
+import com.ghwidget.app.ui.components.ButtonVariant
 import com.ghwidget.app.ui.components.PagePadding
 import com.ghwidget.app.ui.components.TopBar
 import com.ghwidget.app.ui.theme.AppTheme
@@ -71,7 +69,7 @@ private val CELL_INSET = 6.dp
 
 /**
  * 한 달을 크게: 칸마다 날짜와 그날 기여 수, 위에 그달 합계·기여한 날·하루 최고.
- * 잔디 화면의 1년 달력에서 달을 눌러 연다. 좌우로 밀거나 위의 화살표로 앞뒤 달로 넘긴다
+ * 잔디 화면의 1년 달력에서 달을 눌러 연다. 좌우로 밀거나 아래의 버튼으로 앞뒤 달로 넘긴다
  * (잔디 화면과 같은 최근 12개월 안에서).
  */
 @Composable
@@ -88,25 +86,54 @@ fun MonthScreen(data: ContributionData, month: YearMonth, onMonthChange: (YearMo
     LaunchedEffect(pager.settledPage) { onMonthChange(months[pager.settledPage]) }
 
     Column(Modifier.fillMaxSize().background(c.background)) {
-        TopBar(months[pager.currentPage].format(titleFormat), onBack) {
-            MonthArrow(AppIcons.ChevronLeft, stringResource(R.string.month_prev), enabled = pager.currentPage > 0) {
-                scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }
-            }
-            MonthArrow(AppIcons.ChevronRight, stringResource(R.string.month_next), enabled = pager.currentPage < months.lastIndex) {
-                scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
-            }
-        }
+        TopBar(months[pager.currentPage].format(titleFormat), onBack)
         HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.Top) { page ->
             MonthPage(data, months[page], levels, today)
         }
+        MonthNav(
+            prev = months.getOrNull(pager.currentPage - 1),
+            next = months.getOrNull(pager.currentPage + 1),
+            onGo = { target -> scope.launch { pager.animateScrollToPage(months.indexOf(target)) } },
+        )
     }
 }
 
+/**
+ * 앞뒤 달로 넘기는 버튼: 엄지가 닿는 화면 아래에 고정하고, 넘어갈 달 이름을 적어 어디로 가는지 보이게 한다.
+ * 끝 달에서는 그쪽 버튼을 비우되 자리는 지켜, 남은 버튼이 옮겨 다니지 않게 한다
+ */
 @Composable
-private fun MonthArrow(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
-    val c = AppTheme.colors
-    IconButton(onClick = onClick, enabled = enabled) {
-        Icon(icon, label, tint = if (enabled) c.foreground else c.border, modifier = Modifier.size(24.dp))
+private fun MonthNav(prev: YearMonth?, next: YearMonth?, onGo: (YearMonth) -> Unit) {
+    val format = remember { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMM")) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = PagePadding, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.weight(1f)) {
+            if (prev != null) {
+                AppButton(
+                    prev.format(format), { onGo(prev) },
+                    variant = ButtonVariant.Outline,
+                    icon = AppIcons.ChevronLeft,
+                    iconDescription = stringResource(R.string.month_prev),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            if (next != null) {
+                AppButton(
+                    next.format(format), { onGo(next) },
+                    variant = ButtonVariant.Outline,
+                    trailingIcon = AppIcons.ChevronRight,
+                    iconDescription = stringResource(R.string.month_next),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
 }
 
@@ -118,7 +145,6 @@ private fun MonthPage(data: ContributionData, month: YearMonth, levels: IntArray
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = PagePadding, vertical = 16.dp),
     ) {
         Row(Modifier.fillMaxWidth()) {

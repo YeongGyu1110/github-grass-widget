@@ -114,6 +114,10 @@ fun AppButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     destructive: Boolean = false,
+    /** 글자 뒤에 붙는 아이콘 (다음으로 넘어가는 버튼의 › 등) */
+    trailingIcon: ImageVector? = null,
+    /** 아이콘을 화면 읽기 프로그램이 읽을 말 (글자만으로 뜻이 부족할 때. 예: 이전 달) */
+    iconDescription: String? = null,
 ) {
     val c = AppTheme.colors
     val padding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
@@ -122,10 +126,14 @@ fun AppButton(
             Spinner(size = 14.dp, color = buttonContentColor(variant, destructive))
             Spacer(Modifier.width(8.dp))
         } else if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(icon, contentDescription = iconDescription, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
         Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        if (trailingIcon != null) {
+            Spacer(Modifier.width(8.dp))
+            Icon(trailingIcon, contentDescription = iconDescription, modifier = Modifier.size(18.dp))
+        }
     }
     val m = modifier.heightIn(min = 48.dp)
     when (variant) {

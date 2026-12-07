@@ -181,11 +181,11 @@ fun pluralResource(@PluralsRes id: Int, count: Int, vararg args: Any): String {
     return LocalContext.current.resources.getQuantityString(id, count, *args)
 }
 
-fun relativeTime(context: Context, epochMs: Long): String {
+/** "5분 전에 동기화했어요". 1분 안쪽은 "0분 전에" 대신 "방금 동기화했어요" */
+fun syncedText(context: Context, epochMs: Long): String {
     val now = System.currentTimeMillis()
-    // 1분 안쪽은 "0분 전" 대신 "방금 전"
-    if (now - epochMs in 0 until DateUtils.MINUTE_IN_MILLIS) return context.getString(R.string.just_now)
-    return DateUtils.getRelativeTimeSpanString(epochMs, now, DateUtils.MINUTE_IN_MILLIS).toString()
+    if (now - epochMs in 0 until DateUtils.MINUTE_IN_MILLIS) return context.getString(R.string.dashboard_synced_just_now)
+    return context.getString(R.string.dashboard_synced, DateUtils.getRelativeTimeSpanString(epochMs, now, DateUtils.MINUTE_IN_MILLIS))
 }
 
 /** 로그인 전 소개 화면에 쓰는 보기용 데이터 (항상 같은 모양) */

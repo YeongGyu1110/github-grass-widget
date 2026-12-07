@@ -19,7 +19,6 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="just_now">just now</string>
     <string name="profile_image">Profile picture</string>
     <string name="widget_preview">Widget preview</string>
     <string name="palette_green">Green</string>
@@ -44,6 +43,7 @@
 
     <!-- 대시보드 -->
     <string name="dashboard_synced">Synced %1$s</string>
+    <string name="dashboard_synced_just_now">Synced just now</string>
     <string name="no_data_yet">No data yet</string>
     <string name="waiting_for_network">Refreshes once you\'re online</string>
     <string name="try_again">Try again</string>
@@ -84,6 +84,11 @@
         <item quantity="other">Longest %1$d days</item>
     </plurals>
     <string name="streak_is_best">Your longest yet</string>
+    <!-- Screen reader: the big number and its unit as one phrase ("48 days in a row, longest 95 days") -->
+    <plurals name="streak_spoken">
+        <item quantity="one">%1$d day in a row</item>
+        <item quantity="other">%1$d days in a row</item>
+    </plurals>
     <plurals name="today_done">
         <item quantity="one">%1$s contribution today</item>
         <item quantity="other">%1$s contributions today</item>

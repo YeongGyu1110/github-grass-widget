@@ -14,7 +14,6 @@
     <string name="theme_system">시스템</string>
     <string name="theme_light">라이트</string>
     <string name="theme_dark">다크</string>
-    <string name="just_now">방금 전</string>
     <string name="profile_image">프로필 이미지</string>
     <string name="widget_preview">위젯 미리보기</string>
     <string name="palette_green">초록</string>
@@ -39,6 +38,7 @@
 
     <!-- 대시보드 -->
     <string name="dashboard_synced">%1$s에 동기화했어요</string>
+    <string name="dashboard_synced_just_now">방금 동기화했어요</string>
     <string name="no_data_yet">아직 데이터가 없어요</string>
     <string name="waiting_for_network">인터넷에 연결되면 새로고침해요</string>
     <string name="try_again">다시 시도</string>
@@ -74,6 +74,10 @@
         <item quantity="other">최장 %1$d일</item>
     </plurals>
     <string name="streak_is_best">최장 기록 중</string>
+    <!-- 화면 읽기: 큰 숫자와 단위를 한 문장으로 ("48일 연속, 최장 95일") -->
+    <plurals name="streak_spoken">
+        <item quantity="other">%1$d일 연속</item>
+    </plurals>
     <plurals name="today_done">
         <item quantity="other">오늘 %1$s회 기여했어요</item>
     </plurals>

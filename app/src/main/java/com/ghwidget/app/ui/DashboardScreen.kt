@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -97,7 +99,7 @@ fun DashboardScreen(
                     when {
                         state.refreshing -> stringResource(R.string.syncing)
                         state.waitingForNetwork -> stringResource(R.string.waiting_for_network)
-                        state.data != null -> stringResource(R.string.dashboard_synced, relativeTime(LocalContext.current, state.data.fetchedAt))
+                        state.data != null -> syncedText(LocalContext.current, state.data.fetchedAt)
                         else -> stringResource(R.string.no_data_yet)
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -181,7 +183,11 @@ private fun StreakHeader(data: ContributionData, today: LocalDate) {
     val c = AppTheme.colors
     val streak = remember(data, today) { data.currentStreak(today) }
     val longest = remember(data) { data.longestStreak() }
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+    val isBest = streak > 0 && streak >= longest
+    val best = if (isBest) stringResource(R.string.streak_is_best) else pluralResource(R.plurals.streak_best, longest, longest)
+    // 화면 읽기는 "48, 일 연속, 최장 95일"처럼 끊어 읽지 않도록 한 문장으로
+    val spoken = pluralResource(R.plurals.streak_spoken, streak, streak) + ", " + best
+    Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }) {
         Text(
             "$streak",
             style = TextStyle(fontSize = 64.sp, lineHeight = 64.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-2).sp, fontFeatureSettings = TABULAR),
@@ -196,13 +202,12 @@ private fun StreakHeader(data: ContributionData, today: LocalDate) {
         )
         Spacer(Modifier.weight(1f))
         Text(
-            if (streak > 0 && streak >= longest) stringResource(R.string.streak_is_best)
-            else pluralResource(R.plurals.streak_best, longest, longest),
+            best,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontFeatureSettings = TABULAR,
-                fontWeight = if (streak > 0 && streak >= longest) FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = if (isBest) FontWeight.SemiBold else FontWeight.Normal,
             ),
-            color = if (streak > 0 && streak >= longest) c.foreground else c.mutedForeground,
+            color = if (isBest) c.foreground else c.mutedForeground,
             modifier = Modifier.alignByBaseline(),
         )
     }

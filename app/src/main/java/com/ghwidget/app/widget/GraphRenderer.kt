@@ -34,8 +34,14 @@ object GraphRenderer {
     private const val MONTH_H = 12f
     private const val GAP_RATIO = 0.22f
     private const val CORNER = 20f
-    /** 큰 위젯에서 칸이 너무 커지지 않도록(대신 더 많은 주를 표시) */
-    private const val MAX_CELL = 16f
+    /**
+     * 칸 크기는 높이를 채우도록 정한다. 그래서 요약 줄이나 월 이름을 끄면 비는 자리만큼 칸이 커진다.
+     * 다만 BASE_CELL 보다 커지는 건 그래도 MIN_WEEKS 주 이상 보일 때까지만, 그리고 MAX_CELL 까지만
+     * (큰 위젯에서는 칸을 키우는 대신 더 많은 주를 보여 준다)
+     */
+    private const val BASE_CELL = 16f
+    private const val MAX_CELL = 24f
+    private const val MIN_WEEKS = 12
 
     /** 비트맵 한 장 최대 픽셀 수 (RemoteViews 비트맵 메모리 제한 대비) */
     private const val MAX_PIXELS = 1_200_000f
@@ -170,7 +176,8 @@ object GraphRenderer {
         if (areaW <= 0f || areaH <= 0f) return
 
         val r = GAP_RATIO
-        val sH = min(areaH / (7 + 6 * r), MAX_CELL * d)
+        val growCap = max(BASE_CELL * d, areaW / (MIN_WEEKS + (MIN_WEEKS - 1) * r))
+        val sH = min(areaH / (7 + 6 * r), min(MAX_CELL * d, growCap))
         val weeks = floor((areaW + sH * r) / (sH * (1 + r))).toInt().coerceIn(1, maxWeeks)
         val s = min(sH, areaW / (weeks + (weeks - 1) * r))
         val g = s * r

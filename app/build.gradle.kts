@@ -40,6 +40,11 @@ android {
     }
 }
 
+composeCompiler {
+    // 날짜 같은 java.time 값을 '바뀌지 않는 값'으로 알려, 같은 값이면 화면을 다시 그리지 않게
+    stabilityConfigurationFiles.add(project.layout.projectDirectory.file("compose-stability.conf"))
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

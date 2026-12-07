@@ -21,6 +21,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.core.view.drawToBitmap
@@ -42,6 +43,7 @@ import com.ghwidget.app.ui.SettingsContent
 import com.ghwidget.app.ui.components.PagePadding
 import com.ghwidget.app.ui.WidgetSettingsScreen
 import com.ghwidget.app.ui.theme.AppTheme
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -255,7 +257,8 @@ class HomeScreenshotTest {
         }).performClick()
         val title = month.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "yMMMM")))
         compose.onNodeWithText(title).assertExists()
-        compose.onNodeWithContentDescription(compose.activity.getString(R.string.month_best), substring = true).assertExists()
+        // 화면이 열리면 앞뒤 달도 미리 만들어 두므로 같은 요약이 달마다 있다 (화면 읽기에는 보이는 달만 나온다)
+        assertTrue(compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.month_best), substring = true).fetchSemanticsNodes().isNotEmpty())
         capture(name)
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.settings_title)).assertExists()

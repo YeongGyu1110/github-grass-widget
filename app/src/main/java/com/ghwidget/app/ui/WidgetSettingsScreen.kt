@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,6 +26,7 @@ import com.ghwidget.app.data.PaletteId
 import com.ghwidget.app.data.ThemeMode
 import com.ghwidget.app.data.WidgetStyle
 import com.ghwidget.app.R
+import com.ghwidget.app.ui.components.AppButton
 import com.ghwidget.app.ui.components.AppDivider
 import com.ghwidget.app.ui.components.AppSlider
 import com.ghwidget.app.ui.components.FieldLabel
@@ -60,7 +62,6 @@ fun WidgetSettingsScreen(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = PagePadding, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
@@ -109,6 +110,15 @@ fun WidgetSettingsScreen(
                     onCheckedChange = { onChange(style.copy(showMonths = it)) },
                 )
             }
+        }
+        // 바꾼 것은 바로 위젯에 반영되지만, 처음 위젯을 놓고 열린 사람에게는 끝내는 자리가 필요하다.
+        // 엄지가 닿는 맨 아래에 고정 (왼쪽 위 뒤로 버튼과 같은 일)
+        Column(
+            Modifier
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = PagePadding, vertical = 12.dp),
+        ) {
+            AppButton(stringResource(R.string.done), onClose, modifier = Modifier.fillMaxWidth())
         }
     }
 }

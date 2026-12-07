@@ -12,6 +12,7 @@
 
     <!-- 공통 -->
     <string name="cancel">Cancel</string>
+    <string name="done">Done</string>
     <string name="loading">Loading…</string>
     <string name="checking_account">Checking account…</string>
     <string name="syncing">Syncing…</string>

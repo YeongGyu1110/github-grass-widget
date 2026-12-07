@@ -246,10 +246,12 @@ class HomeScreenshotTest {
             AppScreen(dark) { MainScreen(signedIn.copy(widgets = placed), HomeActions()) }
         }
         val label = month.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMM")))
-        // 달 블록의 이름은 "12월" 또는 (첫 달·1월) "2026년 1월", "Jan 2026": 쉼표 앞의 낱말 중 하나가 달 이름
+        val yearLabel = month.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "yMMM")))
+        // 달 블록의 이름(쉼표 앞)은 "12월" 또는 (첫 달·1월) "2026년 1월", "Jan 2026".
+        // 달력이 1년 전 그달부터라 "12월"과 "2025년 12월"이 함께 있으니 이름 전체로 맞춘다
         compose.onNode(SemanticsMatcher("month $label") {
             val name = it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.substringBefore(",")
-            name?.split(" ")?.contains(label) == true
+            name == label || name == yearLabel
         }).performClick()
         val title = month.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "yMMMM")))
         compose.onNodeWithText(title).assertExists()

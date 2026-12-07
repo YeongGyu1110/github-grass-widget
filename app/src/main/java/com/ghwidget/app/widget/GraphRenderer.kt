@@ -178,7 +178,8 @@ object GraphRenderer {
         val r = GAP_RATIO
         val growCap = max(BASE_CELL * d, areaW / (MIN_WEEKS + (MIN_WEEKS - 1) * r))
         val sH = min(areaH / (7 + 6 * r), min(MAX_CELL * d, growCap))
-        val weeks = floor((areaW + sH * r) / (sH * (1 + r))).toInt().coerceIn(1, maxWeeks)
+        // 칸 크기가 딱 N주에 맞춰진 경우 부동소수점 오차로 N-1 주가 되지 않도록 조금 여유를 둔다
+        val weeks = floor((areaW + sH * r) / (sH * (1 + r)) + 1e-3f).toInt().coerceIn(1, maxWeeks)
         val s = min(sH, areaW / (weeks + (weeks - 1) * r))
         val g = s * r
         val gridW = weeks * s + (weeks - 1) * g

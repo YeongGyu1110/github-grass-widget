@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ghwidget.app.ui.components.PagePadding
 import com.ghwidget.app.ui.theme.AppTheme
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
@@ -74,6 +75,8 @@ fun MainScreen(state: HomeState, actions: HomeActions) {
     // 최근 7일 칸에서 연 달. 그 달을 보는 동안은 최근 7일 줄에서 열리고 그리로 돌아간다
     // (다른 달로 넘겨 보면 1년 달력의 그 달 블록으로)
     var weekMonth by rememberSaveable { mutableStateOf<String?>(null) }
+    // 한 달 화면에서 고른 날 (최근 7일 칸에서 열었으면 그 칸의 날). 다른 달로 넘겨도 기억한다
+    var selectedDay by rememberSaveable { mutableStateOf<String?>(null) }
     // 한 달 화면에서 막 돌아왔음: 그 달 블록을 보이는 자리로 가져와 잠깐 밝힌다
     var returned by rememberSaveable { mutableStateOf(false) }
     // 잔디 화면은 다른 화면을 여는 동안 사라지므로 스크롤 위치를 여기서 들고 있는다
@@ -81,9 +84,10 @@ fun MainScreen(state: HomeState, actions: HomeActions) {
     val data = state.data
     val fromWeek = weekMonth != null && weekMonth == month
 
-    fun openMonth(ym: YearMonth, fromWeekStrip: Boolean) {
+    fun openMonth(ym: YearMonth, fromWeekStrip: Boolean, day: LocalDate? = null) {
         month = ym.toString()
         weekMonth = if (fromWeekStrip) ym.toString() else null
+        selectedDay = day?.toString()
         returned = false
         screen = Screen.MONTH
     }
@@ -147,6 +151,8 @@ fun MainScreen(state: HomeState, actions: HomeActions) {
                         target == Screen.MONTH && data != null && open != null -> MonthScreen(
                             data,
                             open,
+                            selected = selectedDay?.let(LocalDate::parse),
+                            onSelect = { selectedDay = it.toString() },
                             onMonthChange = { month = it.toString() },
                             onBack = ::closeMonth,
                         )
@@ -161,7 +167,7 @@ fun MainScreen(state: HomeState, actions: HomeActions) {
                                 highlight = open.takeIf { returned && !fromWeek },
                                 onHighlightShown = { returned = false },
                                 onOpen = { openMonth(it, fromWeekStrip = false) },
-                                onOpenFromWeek = { openMonth(it, fromWeekStrip = true) },
+                                onOpenFromWeek = { day -> openMonth(YearMonth.from(day), fromWeekStrip = true, day) },
                             ),
                         )
                     }

@@ -6,6 +6,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import java.time.LocalDate
 import java.time.YearMonth
 
 /**
@@ -42,8 +43,8 @@ class MonthLink(
     val onHighlightShown: () -> Unit = {},
     /** 1년 달력의 달 블록에서 열기 */
     val onOpen: (YearMonth) -> Unit = {},
-    /** 최근 7일 칸에서 열기 */
-    val onOpenFromWeek: (YearMonth) -> Unit = {},
+    /** 최근 7일 칸에서 열기: 누른 날이 든 달을 열고 그날을 골라 둔다 */
+    val onOpenFromWeek: (LocalDate) -> Unit = {},
 ) {
     /** 1년 달력에서 이 달 블록이 전환의 출발점·도착점인지 */
     fun linksBlock(month: YearMonth) = !fromWeek && month == linked

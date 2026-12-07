@@ -85,14 +85,14 @@ internal fun readableOn(fill: Color): Color {
 /**
  * 최근 7일을 큰 잔디 칸으로: 칸 안에 그날 기여 수, 아래에 요일 (마지막 칸은 '오늘').
  * 오늘 아직 기여가 없으면 오늘 칸은 점선 테두리만 있는 빈 칸 → 채워야 할 자리로 보인다.
- * 칸을 누르면 그날이 든 달을 크게 연다 (onOpenMonth).
+ * 칸을 누르면 그날이 든 달을 크게 열고 그날을 골라 둔다 (onOpenDay).
  */
 @Composable
 fun WeekStrip(
     data: ContributionData,
     levels: IntArray,
     today: LocalDate,
-    onOpenMonth: (YearMonth) -> Unit,
+    onOpenDay: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = AppTheme.colors
@@ -111,7 +111,7 @@ fun WeekStrip(
                 Modifier
                     .weight(1f)
                     .clip(Radius.control)
-                    .clickable(onClickLabel = stringResource(R.string.open_month), role = Role.Button) { onOpenMonth(YearMonth.from(date)) }
+                    .clickable(onClickLabel = stringResource(R.string.open_month), role = Role.Button) { onOpenDay(date) }
                     .semantics(mergeDescendants = true) { contentDescription = "$label, $spoken" }
                     .padding(WEEK_PAD),
                 horizontalAlignment = Alignment.CenterHorizontally,

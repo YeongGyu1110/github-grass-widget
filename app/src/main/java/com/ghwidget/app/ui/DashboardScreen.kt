@@ -160,10 +160,10 @@ private fun Dashboard(
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             StreakHeader(data, today)
             TodayStatus(data, today, now)
-            // 칸을 누르면 그날이 든 달을 크게 (화면 가운데, 엄지가 닿는 자리의 입구)
+            // 칸을 누르면 그날이 든 달을 크게 열고 그날을 골라 둔다 (화면 가운데, 엄지가 닿는 자리의 입구)
             WeekStrip(
                 data, levels, today,
-                onOpenMonth = monthLink.onOpenFromWeek,
+                onOpenDay = monthLink.onOpenFromWeek,
                 modifier = Modifier.sharedMonth(enabled = monthLink.fromWeek && monthLink.linked != null),
             )
             ReminderRow(state, todayEmpty = (data.byDate[today]?.count ?: 0) == 0, onClick = onOpenReminder)

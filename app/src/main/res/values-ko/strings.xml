@@ -57,6 +57,10 @@
     <string name="month_value_days">%1$d일</string>
     <!-- 한 달 화면에서 1년 기록이 시작되기 전의 날 (화면 읽기용) -->
     <string name="before_records">1년 기록 이전</string>
+    <!-- 한 달 화면에서 고른 날 한 줄 (예: 12월 2일 (수) · 27회 기여했어요) -->
+    <plurals name="day_contributions">
+        <item quantity="other">%1$s회 기여했어요</item>
+    </plurals>
     <plurals name="value_contributions">
         <item quantity="other">%1$s회</item>
     </plurals>

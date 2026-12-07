@@ -2,6 +2,15 @@ package com.ghwidget.app.ui
 
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -69,11 +78,21 @@ private val CELL_INSET = 6.dp
 
 /**
  * 한 달을 크게: 칸마다 날짜와 그날 기여 수, 위에 그달 합계·기여한 날·하루 최고.
+ * 날짜 칸을 누르면 그날을 고른다: 칸 둘레에 고리를 두르고, 달력 위에 그날을 한 줄로 적는다.
+ * 최근 7일 칸에서 열었으면 그 칸의 날이 처음부터 골라져 있다 (selected).
  * 잔디 화면의 1년 달력에서 달을 눌러 연다. 좌우로 밀거나 아래의 버튼으로 앞뒤 달로 넘긴다
  * (잔디 화면의 1년 달력과 같은 달들: 기록이 시작되는 1년 전 그달부터 이번 달까지).
  */
 @Composable
-fun MonthScreen(data: ContributionData, month: YearMonth, onMonthChange: (YearMonth) -> Unit, onBack: () -> Unit) {
+fun MonthScreen(
+    data: ContributionData,
+    month: YearMonth,
+    /** 고른 날 (없으면 null). 다른 달에 있으면 그 달을 볼 때만 보인다 */
+    selected: LocalDate?,
+    onSelect: (LocalDate) -> Unit,
+    onMonthChange: (YearMonth) -> Unit,
+    onBack: () -> Unit,
+) {
     val c = AppTheme.colors
     val levels = Palette.of(PaletteId.GREEN, dark = c.isDark).levels
     val today = LocalDate.now()
@@ -89,7 +108,7 @@ fun MonthScreen(data: ContributionData, month: YearMonth, onMonthChange: (YearMo
         TopBar(months[pager.currentPage].format(titleFormat), onBack)
         HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.Top) { page ->
             // 지금 보이는 달의 달력만 잔디 화면의 그 달 블록과 이어진다 (돌아갈 때 그 블록으로 줄어든다)
-            MonthPage(data, months[page], levels, today, current = page == pager.currentPage)
+            MonthPage(data, months[page], levels, today, selected, onSelect, current = page == pager.currentPage)
         }
         MonthNav(
             prev = months.getOrNull(pager.currentPage - 1),
@@ -139,7 +158,15 @@ private fun MonthNav(prev: YearMonth?, next: YearMonth?, onGo: (YearMonth) -> Un
 }
 
 @Composable
-private fun MonthPage(data: ContributionData, month: YearMonth, levels: IntArray, today: LocalDate, current: Boolean) {
+private fun MonthPage(
+    data: ContributionData,
+    month: YearMonth,
+    levels: IntArray,
+    today: LocalDate,
+    selected: LocalDate?,
+    onSelect: (LocalDate) -> Unit,
+    current: Boolean,
+) {
     val nf = remember { NumberFormat.getIntegerInstance() }
     val stats = remember(data, month, today) { data.monthStats(month, today) }
     Column(
@@ -153,11 +180,33 @@ private fun MonthPage(data: ContributionData, month: YearMonth, levels: IntArray
             Stat(stringResource(R.string.month_active), stringResource(R.string.month_value_days, stats.activeDays), Modifier.weight(1f))
             Stat(stringResource(R.string.month_best), stringResource(R.string.month_value_count, nf.format(stats.bestDay)), Modifier.weight(1f))
         }
-        Spacer(Modifier.height(32.dp))
-        MonthGrid(data, month, levels, today, Modifier.sharedMonth(enabled = current))
+        Spacer(Modifier.height(20.dp))
+        // 고른 날 한 줄. 아직 고르지 않았어도 자리는 지켜, 고를 때 달력이 밀려 내려가지 않게
+        Box(Modifier.fillMaxWidth().heightIn(min = 24.dp), contentAlignment = Alignment.CenterStart) {
+            if (selected != null && YearMonth.from(selected) == month) SelectedDay(selected, data.byDate[selected], today, nf)
+        }
+        Spacer(Modifier.height(12.dp))
+        MonthGrid(data, month, levels, today, selected, onSelect, Modifier.sharedMonth(enabled = current))
         Spacer(Modifier.height(16.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { HeatmapLegend(levels) }
     }
+}
+
+/** 고른 날 한 줄: "12월 2일 (수) · 27회 기여했어요". 오늘이면 날짜 뒤에 '오늘' */
+@Composable
+private fun SelectedDay(date: LocalDate, day: ContributionDay?, today: LocalDate, nf: NumberFormat) {
+    val c = AppTheme.colors
+    val dayFormat = remember { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMdEEE")) }
+    val count = day?.count ?: 0
+    val dateText = date.format(dayFormat) + if (date == today) ", " + stringResource(R.string.today) else ""
+    val countText = if (count == 0) stringResource(R.string.no_contributions)
+    else pluralResource(R.plurals.day_contributions, count, nf.format(count))
+    Text(
+        "$dateText · $countText",
+        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR),
+        color = c.foreground,
+        maxLines = 1,
+    )
 }
 
 /** 요약 숫자 하나: 값 아래에 이름 (화면 읽기 프로그램은 이름부터) */
@@ -172,7 +221,15 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 
 /** 요일 머리글 + 한 달 칸들 (그 지역의 한 주 첫날부터) */
 @Composable
-private fun MonthGrid(data: ContributionData, month: YearMonth, levels: IntArray, today: LocalDate, modifier: Modifier = Modifier) {
+private fun MonthGrid(
+    data: ContributionData,
+    month: YearMonth,
+    levels: IntArray,
+    today: LocalDate,
+    selected: LocalDate?,
+    onSelect: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val c = AppTheme.colors
     val locale = Locale.getDefault()
     val firstDay = remember { WeekFields.of(locale).firstDayOfWeek }
@@ -202,7 +259,7 @@ private fun MonthGrid(data: ContributionData, month: YearMonth, levels: IntArray
                     val cell = Modifier.weight(1f).aspectRatio(1f)
                     if (d in 1..month.lengthOfMonth()) {
                         val date = month.atDay(d)
-                        DayCell(date, data.byDate[date], levels, today, data.firstDate, nf, dayFormat, cell)
+                        DayCell(date, data.byDate[date], levels, today, data.firstDate, date == selected, { onSelect(date) }, nf, dayFormat, cell)
                     } else {
                         Spacer(cell)
                     }
@@ -214,7 +271,8 @@ private fun MonthGrid(data: ContributionData, month: YearMonth, levels: IntArray
 
 /**
  * 하루 칸: 잔디 색 위에 왼쪽 위 날짜, 오른쪽 아래 기여 수. 오늘은 테두리,
- * 아직 오지 않은 날은 1년 달력처럼 테두리만, 기록이 시작되기 전의 날(1년 전 그달 앞부분)은 날짜만 흐리게
+ * 아직 오지 않은 날은 1년 달력처럼 테두리만, 기록이 시작되기 전의 날(1년 전 그달 앞부분)은 날짜만 흐리게.
+ * 지난 날은 눌러 고를 수 있고, 고른 날은 칸 바깥에 한 칸 띄운 고리 (오늘의 안쪽 테두리와 겹쳐도 구별되게)
  */
 @Composable
 private fun DayCell(
@@ -223,6 +281,8 @@ private fun DayCell(
     levels: IntArray,
     today: LocalDate,
     firstDate: LocalDate?,
+    isSelected: Boolean,
+    onSelect: () -> Unit,
     nf: NumberFormat,
     dayFormat: DateTimeFormatter,
     modifier: Modifier,
@@ -257,9 +317,14 @@ private fun DayCell(
 
     Box(
         modifier
+            .then(if (isSelected) Modifier.selectionRing(c.foreground) else Modifier)
             .then(if (future) Modifier.cellOutline(c.border) else Modifier.clip(shape).background(fill))
             .then(if (isToday) Modifier.border(2.dp, c.foreground, shape) else Modifier)
-            .clearAndSetSemantics { contentDescription = spoken }
+            .then(if (future) Modifier else Modifier.clickable(role = Role.Button, onClick = onSelect))
+            .clearAndSetSemantics {
+                contentDescription = spoken
+                if (!future) selected = isSelected
+            }
             .padding(horizontal = CELL_INSET, vertical = 4.dp),
     ) {
         Text(
@@ -287,4 +352,19 @@ private fun DayCell(
             )
         }
     }
+}
+
+/** 고른 날의 고리: 칸 바깥으로 SELECT_GAP 띄워 그린다 (칸 사이 간격 안에 들어간다) */
+private val SELECT_GAP = 2.dp
+private val SELECT_STROKE = 2.dp
+
+private fun Modifier.selectionRing(color: Color): Modifier = drawBehind {
+    val out = (SELECT_GAP + SELECT_STROKE / 2).toPx()
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(-out, -out),
+        size = Size(size.width + out * 2, size.height + out * 2),
+        cornerRadius = CornerRadius(size.minDimension * CELL_RADIUS + out),
+        style = Stroke(SELECT_STROKE.toPx()),
+    )
 }

@@ -204,6 +204,8 @@ fun YearCalendar(
     val best = totals.maxByOrNull { it.value }?.takeIf { it.value > 0 }?.key
     val firstDay = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
     val monthFormat = remember { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMM")) }
+    // 첫 달과 1월에는 연도를 붙여 어디서 해가 바뀌는지 보이게 (작년 12월과 올해 12월을 헷갈리지 않게)
+    val yearMonthFormat = remember { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "yMMM")) }
 
     // 블록 사이는 가로 16dp, 세로 20dp (누르는 자리의 여백을 빼고)
     Column(Modifier.bleed(BLOCK_PAD), verticalArrangement = Arrangement.spacedBy(20.dp - BLOCK_PAD * 2)) {
@@ -212,7 +214,9 @@ fun YearCalendar(
                 row.forEach { ym ->
                     MonthBlock(
                         Modifier.weight(1f).sharedMonth(enabled = link.linksBlock(ym)),
-                        ym, ym.format(monthFormat), totals[ym] ?: 0, ym == best,
+                        ym,
+                        ym.format(if (ym == months.first() || ym.monthValue == 1) yearMonthFormat else monthFormat),
+                        totals[ym] ?: 0, ym == best,
                         data, levels, today, firstDay,
                         highlight = ym == link.highlight,
                         onHighlightShown = link.onHighlightShown,

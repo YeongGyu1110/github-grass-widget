@@ -114,7 +114,7 @@ class HomeScreenshotTest {
     /** 홈 화면에서 위젯을 길게 눌러 여는 위젯 설정 (위젯 크기 widthDp x heightDp) */
     private fun shootWidgetSettings(name: String, dark: Boolean, style: WidgetStyle = WidgetStyle(), widthDp: Float = 340f, heightDp: Float = 160f) {
         compose.setContent {
-            AppTheme(darkTheme = dark) { WidgetSettingsScreen(style, sampleData(), widthDp, heightDp, {}, {}) }
+            AppTheme(darkTheme = dark) { WidgetSettingsScreen(style, sampleData(), widthDp, heightDp, {}, {}, {}) }
         }
         capture(name)
     }

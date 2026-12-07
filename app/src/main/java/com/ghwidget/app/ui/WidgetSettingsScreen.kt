@@ -38,8 +38,9 @@ import com.ghwidget.app.ui.components.TopBar
 import com.ghwidget.app.ui.theme.AppTheme
 
 /**
- * 위젯 설정 (홈 화면에서 위젯을 길게 누르고 '설정'). 그 위젯 하나의 모양만 바꾼다.
- * 미리보기는 위에 고정해 두어, 아래 설정을 바꾸면서 바로 볼 수 있다.
+ * 위젯 설정 (홈 화면에서 위젯을 길게 누르고 '설정', 또는 잔디 화면의 홈 화면 위젯 목록).
+ * 그 위젯 하나의 모양만 바꾼다. 미리보기는 위에 고정해 두어, 아래 설정을 바꾸면서 바로 볼 수 있다.
+ * 바꾼 것은 '완료'(onDone)를 눌러야 위젯에 반영되고, 뒤로 나가면(onCancel) 버린다.
  */
 @Composable
 fun WidgetSettingsScreen(
@@ -48,13 +49,17 @@ fun WidgetSettingsScreen(
     /** 홈 화면에 놓인 이 위젯의 크기 */
     widthDp: Float,
     heightDp: Float,
+    /** 고르는 중인 모양이 바뀜 (미리보기에만) */
     onChange: (WidgetStyle) -> Unit,
-    onClose: () -> Unit,
+    /** 저장하고 닫기 */
+    onDone: () -> Unit,
+    /** 바꾼 것을 버리고 닫기 */
+    onCancel: () -> Unit,
 ) {
-    // 불투명도는 드래그하는 동안 미리보기에만 반영하고, 손을 떼면 저장·위젯 반영
+    // 불투명도는 드래그하는 동안 미리보기에만 반영하고, 손을 떼면 고르는 중인 모양에 넣는다
     var opacity by remember(style.bgOpacity) { mutableFloatStateOf(style.bgOpacity.toFloat()) }
     Column(Modifier.fillMaxSize().background(AppTheme.colors.background)) {
-        TopBar(stringResource(R.string.widget_settings_title), onBack = onClose)
+        TopBar(stringResource(R.string.widget_settings_title), onBack = onCancel)
         Column(Modifier.padding(horizontal = PagePadding).padding(top = 4.dp, bottom = 8.dp)) {
             WidgetStage(style.copy(bgOpacity = opacity.toInt()), data, widthDp, heightDp, maxHeight = 200.dp)
         }
@@ -111,14 +116,14 @@ fun WidgetSettingsScreen(
                 )
             }
         }
-        // 바꾼 것은 바로 위젯에 반영되지만, 처음 위젯을 놓고 열린 사람에게는 끝내는 자리가 필요하다.
-        // 엄지가 닿는 맨 아래에 고정 (왼쪽 위 뒤로 버튼과 같은 일)
+        // 바꾼 것을 위젯에 반영하는 유일한 자리. 엄지가 닿는 맨 아래에 고정
+        // (왼쪽 위 뒤로 버튼과 휴대폰의 뒤로 가기는 취소)
         Column(
             Modifier
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = PagePadding, vertical = 12.dp),
         ) {
-            AppButton(stringResource(R.string.done), onClose, modifier = Modifier.fillMaxWidth())
+            AppButton(stringResource(R.string.done), onDone, modifier = Modifier.fillMaxWidth())
         }
     }
 }

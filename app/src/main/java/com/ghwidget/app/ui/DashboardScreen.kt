@@ -254,31 +254,24 @@ private fun ReminderRow(state: HomeState, todayEmpty: Boolean, onClick: () -> Un
     )
 }
 
-/** 최근 1년: 제목, 고른 날(또는 안내)과 범례, 달마다 작은 달력 */
+/**
+ * 최근 1년: 제목, 달마다 작은 달력, 범례(한 달 화면처럼 달력 아래 오른쪽).
+ * 달을 누를 수 있다는 건 안내 문장 대신 달 이름 옆의 › 로 보인다
+ */
 @Composable
 private fun YearSection(data: ContributionData, levels: IntArray, today: LocalDate, monthLink: MonthLink) {
     val c = AppTheme.colors
     val nf = remember { NumberFormat.getIntegerInstance() }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
             pluralResource(R.plurals.graph_headline, data.total, nf.format(data.total)),
             style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TABULAR),
             color = c.foreground,
             modifier = Modifier.semantics { heading() },
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.graph_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = c.mutedForeground,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(12.dp))
-            HeatmapLegend(levels)
-        }
-        Spacer(Modifier.height(4.dp))
         YearCalendar(data, levels, today, monthLink)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { HeatmapLegend(levels) }
     }
 }
 

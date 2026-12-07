@@ -136,7 +136,8 @@ private fun LoginCodePanel(account: Account.Pending, actions: HomeActions) {
             modifier = Modifier.fillMaxWidth().height(52.dp),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Spinner(size = 12.dp)
+            // 글자(bodySmall) 높이에 맞춰, 기다리는 중임이 보이는 크기로
+            Spinner(size = 16.dp)
             Spacer(Modifier.width(8.dp))
             Text(
                 stringResource(R.string.signed_in_after_authorize),

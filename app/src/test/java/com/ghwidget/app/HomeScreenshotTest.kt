@@ -238,15 +238,17 @@ class HomeScreenshotTest {
             AppScreen(dark) { MainScreen(signedIn.copy(widgetPlaced = true), HomeActions()) }
         }
         val label = month.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMM")))
+        // 달 블록의 이름은 "12월" 또는 (첫 달·1월) "2026년 1월", "Jan 2026": 쉼표 앞의 낱말 중 하나가 달 이름
         compose.onNode(SemanticsMatcher("month $label") {
-            it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.startsWith("$label,") == true
+            val name = it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.substringBefore(",")
+            name?.split(" ")?.contains(label) == true
         }).performClick()
         val title = month.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "yMMMM")))
         compose.onNodeWithText(title).assertExists()
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.month_best), substring = true).assertExists()
         capture(name)
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithText(compose.activity.getString(R.string.graph_hint)).assertExists()
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.settings_title)).assertExists()
     }
 
     /** 이번 달: 오늘 칸 테두리, 아직 오지 않은 날은 테두리만 */

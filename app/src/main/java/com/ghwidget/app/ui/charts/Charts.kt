@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
@@ -51,6 +53,7 @@ import androidx.compose.foundation.layout.padding
 import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.R
 import com.ghwidget.app.ui.MonthLink
+import com.ghwidget.app.ui.components.AppIcons
 import com.ghwidget.app.ui.pluralResource
 import com.ghwidget.app.ui.sharedMonth
 import com.ghwidget.app.ui.theme.AppTheme
@@ -269,8 +272,20 @@ private fun MonthBlock(
             .semantics { contentDescription = "$label, $spoken" }
             .padding(BLOCK_PAD),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = c.foreground, maxLines = 1, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // 달 이름 바로 뒤에 › : 누르면 열린다는 표시 (설명 문장 없이). 좁으면 이름이 줄어든다
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = c.foreground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Icon(AppIcons.ChevronRight, null, tint = c.mutedForeground, modifier = Modifier.size(12.dp))
+            }
+            Spacer(Modifier.width(4.dp))
             Text(
                 totalText,
                 style = MaterialTheme.typography.labelSmall.copy(

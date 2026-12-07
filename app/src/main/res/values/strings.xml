@@ -52,7 +52,6 @@
         <item quantity="one">%1$s contribution in the last year</item>
         <item quantity="other">%1$s contributions in the last year</item>
     </plurals>
-    <string name="graph_hint">Tap a month to see it up close</string>
     <string name="open_month">Open month</string>
     <!-- 한 달 크게 보기 -->
     <string name="month_prev">Previous month</string>

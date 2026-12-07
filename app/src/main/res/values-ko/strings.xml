@@ -82,6 +82,11 @@
     <string name="field_bg_opacity">배경 불투명도</string>
     <string name="add_widget">홈 화면에 위젯 추가</string>
     <string name="add_widget_manual">홈 화면을 길게 누른 뒤 위젯 목록에서 추가하세요.</string>
+    <!-- 잔디 화면의 홈 화면 위젯 목록 (위젯을 놓은 뒤) -->
+    <string name="home_widgets_title">홈 화면 위젯</string>
+    <string name="add_widget_short">위젯 추가</string>
+    <!-- %1$s: 색 이름, %2$s: 테마 이름 (예: 초록 · 시스템 테마) -->
+    <string name="widget_row_style">%1$s · %2$s 테마</string>
     <string name="widget_settings_title">위젯 설정</string>
     <string name="display_title">표시</string>
     <string name="display_header">요약 줄</string>

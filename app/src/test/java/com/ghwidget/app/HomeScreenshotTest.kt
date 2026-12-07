@@ -29,10 +29,12 @@ import com.ghwidget.app.data.ContributionDay
 import com.ghwidget.app.data.GitHubAuth
 import com.ghwidget.app.data.PaletteId
 import com.ghwidget.app.data.Settings
+import com.ghwidget.app.data.ThemeMode
 import com.ghwidget.app.data.WidgetStyle
 import com.ghwidget.app.ui.Account
 import com.ghwidget.app.ui.HomeActions
 import com.ghwidget.app.ui.MainScreen
+import com.ghwidget.app.ui.PlacedWidget
 import com.ghwidget.app.ui.HomeState
 import com.ghwidget.app.ui.LocalSharedElementsEnabled
 import com.ghwidget.app.ui.ReminderContent
@@ -133,6 +135,12 @@ class HomeScreenshotTest {
         versionName = "2.0.0",
     )
 
+    /** 홈 화면에 놓인 위젯 둘: 기본 4x2, 파랑·다크 5x1 */
+    private val placed = listOf(
+        PlacedWidget(1, WidgetStyle(), 286f, 194f),
+        PlacedWidget(2, WidgetStyle(theme = ThemeMode.DARK, palette = PaletteId.BLUE), 366f, 105f),
+    )
+
     @Test fun signedInLight() = shoot("signed_in_light", false,
         base.copy(account = Account.SignedIn("octocat"), data = sampleData()))
 
@@ -147,9 +155,9 @@ class HomeScreenshotTest {
     @Test fun errorLight() = shoot("error_light", false,
         base.copy(account = Account.SignedIn("octocat"), data = sampleData(), error = "GitHub 서버 오류 (HTTP 502)"))
 
-    /** 위젯이 이미 홈 화면에 있으면 위젯 이야기가 하나도 없다 */
+    /** 위젯이 이미 홈 화면에 있으면 추가 버튼 대신 위젯마다 그 위젯의 설정으로 가는 줄 */
     @Test fun signedInWidgetPlaced() = shoot("signed_in_widget_placed", false,
-        base.copy(account = Account.SignedIn("octocat"), data = sampleData(), widgetPlaced = true))
+        base.copy(account = Account.SignedIn("octocat"), data = sampleData(), widgets = placed))
 
     @Test fun widgetSettingsLight() = shootWidgetSettings("widget_settings_light", false)
 
@@ -184,7 +192,7 @@ class HomeScreenshotTest {
     }
 
     @Test fun dashboardNotificationsOff() = shoot("dashboard_notifications_off", false,
-        signedIn.copy(settings = Settings(reminderEnabled = true), notificationsAllowed = false, widgetPlaced = true))
+        signedIn.copy(settings = Settings(reminderEnabled = true), notificationsAllowed = false, widgets = placed))
 
     /** 첫 동기화가 실패하면 스피너 대신 이유와 다시 시도 버튼 */
     @Test fun firstSyncFailedLight() = shoot("first_sync_failed_light", false,
@@ -235,7 +243,7 @@ class HomeScreenshotTest {
      */
     private fun shootMonth(name: String, dark: Boolean, month: YearMonth) {
         compose.setContent {
-            AppScreen(dark) { MainScreen(signedIn.copy(widgetPlaced = true), HomeActions()) }
+            AppScreen(dark) { MainScreen(signedIn.copy(widgets = placed), HomeActions()) }
         }
         val label = month.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMM")))
         // 달 블록의 이름은 "12월" 또는 (첫 달·1월) "2026년 1월", "Jan 2026": 쉼표 앞의 낱말 중 하나가 달 이름

@@ -1,12 +1,19 @@
 package com.ghwidget.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +29,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -31,16 +41,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.data.PaletteId
+import com.ghwidget.app.data.ThemeMode
 import com.ghwidget.app.R
 import com.ghwidget.app.ui.charts.HeatmapLegend
 import com.ghwidget.app.ui.components.Alert
 import com.ghwidget.app.ui.components.AppButton
+import com.ghwidget.app.ui.components.AppDivider
 import com.ghwidget.app.ui.components.AppIcons
 import com.ghwidget.app.ui.components.ButtonVariant
 import com.ghwidget.app.ui.components.ListRow
 import com.ghwidget.app.ui.components.Spinner
 import com.ghwidget.app.ui.theme.AppTheme
 import com.ghwidget.app.ui.theme.TABULAR
+import com.ghwidget.app.widget.GraphRenderer
 import com.ghwidget.app.widget.Palette
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -71,9 +84,11 @@ fun DashboardScreen(
     monthLink: MonthLink,
 ) {
     val c = AppTheme.colors
-    // 이 앱은 위젯이 본체라, 홈 화면에 아직 없을 때만 놓는 방법을 알려 준다 (놓고 나면 사라진다)
-    val addWidget: (@Composable () -> Unit)? =
-        if (state.widgetPlaced) null else ({ AddWidget(state.canPinWidget, actions.onPinWidget) })
+    // 이 앱은 위젯이 본체라 잔디 화면에 위젯 자리를 둔다: 아직 없으면 놓는 방법,
+    // 놓았으면 위젯마다 그 위젯의 설정으로 가는 줄 (홈 화면에서 길게 누르는 길을 몰라도 찾을 수 있게)
+    val widgets: @Composable () -> Unit = {
+        HomeWidgets(state.widgets, state.data, state.canPinWidget, actions.onPinWidget, actions.onOpenWidgetSettings)
+    }
     PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = actions.onRefresh) {
         ScrollPage(scrollState = scrollState) {
             // 동기화 상태 + 설정 한 줄. 계정 이름·사진은 나에게 새 정보가 아니라 설정 시트에만 둔다
@@ -99,16 +114,16 @@ fun DashboardScreen(
             when {
                 data != null && data.days.isNotEmpty() -> {
                     if (state.error != null) Alert(stringResource(R.string.sync_failed), state.error)
-                    Dashboard(data, state, monthLink, onOpenReminder, addWidget)
+                    Dashboard(data, state, monthLink, onOpenReminder, widgets)
                 }
                 // 첫 동기화가 실패했으면 "불러오는 중"을 띄워 두지 않고 이유와 다시 시도 버튼을 보여준다
                 state.error != null && !state.refreshing -> {
                     FirstSyncFailed(state.error, actions.onRefresh)
-                    addWidget?.invoke()
+                    widgets()
                 }
                 else -> {
                     Loading()
-                    addWidget?.invoke()
+                    widgets()
                 }
             }
         }
@@ -118,7 +133,8 @@ fun DashboardScreen(
 /**
  * 잔디 화면: 위는 "지금"(연속 기록, 오늘, 최근 7일, 잔디 알림), 아래는 "1년"(달마다 작은 달력).
  * 이 앱의 일은 위젯과 연속 기록 알림이라, 열자마자 오늘 칸을 채웠는지부터 보이게 한다.
- * 위젯 추가(아직 홈 화면에 없을 때)는 두 덩어리 사이에: 처음 쓰는 사람에게 보이되 연속 기록을 밀어내지 않게
+ * 위젯 자리(아직 없으면 추가 버튼, 있으면 위젯마다 설정 줄)는 두 덩어리 사이에:
+ * 처음 쓰는 사람에게 보이되 연속 기록을 밀어내지 않게
  */
 @Composable
 private fun Dashboard(
@@ -126,7 +142,7 @@ private fun Dashboard(
     state: HomeState,
     monthLink: MonthLink,
     onOpenReminder: () -> Unit,
-    addWidget: (@Composable () -> Unit)?,
+    widgets: @Composable () -> Unit,
 ) {
     val c = AppTheme.colors
     val levels = Palette.of(PaletteId.GREEN, dark = c.isDark).levels
@@ -152,10 +168,8 @@ private fun Dashboard(
             )
             ReminderRow(state, todayEmpty = (data.byDate[today]?.count ?: 0) == 0, onClick = onOpenReminder)
         }
-        if (addWidget != null) {
-            Spacer(Modifier.height(28.dp))
-            addWidget()
-        }
+        Spacer(Modifier.height(28.dp))
+        widgets()
         Spacer(Modifier.height(44.dp))
         YearSection(data, levels, today, monthLink)
     }
@@ -272,6 +286,96 @@ private fun YearSection(data: ContributionData, levels: IntArray, today: LocalDa
         )
         YearCalendar(data, levels, today, monthLink)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { HeatmapLegend(levels) }
+    }
+}
+
+/**
+ * 홈 화면 위젯 자리. 아직 하나도 없으면 놓는 버튼만,
+ * 놓았으면 위젯마다 작은 그림과 모양 요약을 보여주고 누르면 그 위젯의 설정을 연다.
+ * 다른 크기·모양으로 하나 더 놓을 수 있게 제목 줄 오른쪽에 '추가'를 둔다
+ */
+@Composable
+private fun HomeWidgets(
+    widgets: List<PlacedWidget>,
+    data: ContributionData?,
+    canPin: Boolean,
+    onPin: () -> Unit,
+    onOpen: (Int) -> Unit,
+) {
+    if (widgets.isEmpty()) {
+        AddWidget(canPin, onPin)
+        return
+    }
+    val c = AppTheme.colors
+    val themeLabels = mapOf(
+        ThemeMode.SYSTEM to stringResource(R.string.theme_system),
+        ThemeMode.LIGHT to stringResource(R.string.theme_light),
+        ThemeMode.DARK to stringResource(R.string.theme_dark),
+    )
+    Column {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.home_widgets_title),
+                style = MaterialTheme.typography.labelMedium,
+                color = c.mutedForeground,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            if (canPin) {
+                // 글자 버튼의 안쪽 여백만큼 밀어 글자가 화면 오른쪽 여백에 맞게
+                AppButton(
+                    stringResource(R.string.add_widget_short), onPin,
+                    variant = ButtonVariant.Ghost,
+                    icon = AppIcons.Plus,
+                    modifier = Modifier.offset(x = 16.dp),
+                )
+            }
+        }
+        widgets.forEachIndexed { i, w ->
+            if (i > 0) AppDivider()
+            ListRow(
+                stringResource(R.string.widget_settings_title),
+                description = stringResource(R.string.widget_row_style, stringResource(w.style.palette.label), themeLabels.getValue(w.style.theme)),
+                showChevron = true,
+                onClick = { onOpen(w.id) },
+                leading = { WidgetThumb(w, data) },
+            )
+        }
+    }
+}
+
+/** 홈 화면에 놓인 위젯의 작은 그림: 실제 위젯과 같은 GraphRenderer 로, 그 위젯의 크기·모양 그대로 줄여서 */
+@Composable
+private fun WidgetThumb(widget: PlacedWidget, data: ContributionData?) {
+    val c = AppTheme.colors
+    val res = LocalContext.current.resources
+    val screenDensity = LocalDensity.current.density
+    val dark = when (widget.style.theme) {
+        ThemeMode.SYSTEM -> c.isDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    val maxW = 64f
+    val maxH = 36f
+    val bmp = remember(widget, data, dark, screenDensity, res) {
+        // 위젯 크기(dp)로 배치하되 픽셀은 그림 크기만큼만: 글자·칸 비율이 실제 위젯과 같다
+        val scale = minOf(maxW / widget.widthDp, maxH / widget.heightDp)
+        GraphRenderer.render(res, widget.widthDp, widget.heightDp, screenDensity * scale, dark, widget.style, data, null).asImageBitmap()
+    }
+    Box(
+        Modifier
+            .size(width = 72.dp, height = 44.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(c.surface)
+            .border(1.dp, c.border, RoundedCornerShape(8.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            bmp,
+            contentDescription = null,
+            modifier = Modifier
+                .sizeIn(maxWidth = maxW.dp, maxHeight = maxH.dp)
+                .aspectRatio(widget.widthDp / widget.heightDp),
+        )
     }
 }
 

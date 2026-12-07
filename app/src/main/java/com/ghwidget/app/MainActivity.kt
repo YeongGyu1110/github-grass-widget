@@ -49,9 +49,11 @@ import com.ghwidget.app.ui.Account
 import com.ghwidget.app.ui.HomeActions
 import com.ghwidget.app.ui.MainScreen
 import com.ghwidget.app.ui.HomeState
+import com.ghwidget.app.ui.PlacedWidget
 import com.ghwidget.app.ui.theme.AppTheme
 import com.ghwidget.app.ui.theme.matchSystemBars
 import com.ghwidget.app.widget.ContributionWidgetProvider
+import com.ghwidget.app.widget.WidgetConfigActivity
 import com.ghwidget.app.widget.WidgetUpdater
 import com.ghwidget.app.work.Refresh
 import com.ghwidget.app.work.Sync
@@ -236,6 +238,13 @@ private fun MainRoute(activity: ComponentActivity) {
         onPinWidget = {
             widgetManager.requestPinAppWidget(ComponentName(ctx, ContributionWidgetProvider::class.java), null, null)
         },
+        onOpenWidgetSettings = { id ->
+            runCatching {
+                ctx.startActivity(
+                    Intent(ctx, WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
+                )
+            }
+        },
         onOpenUrl = { url -> runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
         onReminderToggle = { on ->
             when {
@@ -349,8 +358,8 @@ private fun MainRoute(activity: ComponentActivity) {
                 requestingCode = requestingCode,
                 loginError = loginError,
                 canPinWidget = widgetManager.isRequestPinAppWidgetSupported,
-                // 화면으로 돌아올 때마다 다시 확인 (위젯 추가 창에서 돌아온 경우 등)
-                widgetPlaced = remember(resumedAt) { WidgetUpdater.ids(ctx, widgetManager).isNotEmpty() },
+                // 화면으로 돌아올 때마다 다시 확인 (위젯 추가 창이나 위젯 설정에서 돌아온 경우 등)
+                widgets = remember(resumedAt) { placedWidgets(ctx, widgetManager, store) },
                 versionName = versionName,
                 avatar = avatar,
             ),
@@ -365,6 +374,13 @@ private fun isOnline(ctx: Context): Boolean {
     val caps = cm.activeNetwork?.let(cm::getNetworkCapabilities) ?: return false
     return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
+
+/** 홈 화면에 놓인 이 앱의 위젯: 크기와 모양 (잔디 화면의 '홈 화면 위젯' 목록) */
+private fun placedWidgets(ctx: Context, manager: AppWidgetManager, store: Store): List<PlacedWidget> =
+    WidgetUpdater.ids(ctx, manager).map { id ->
+        val (w, h) = WidgetUpdater.sizeDp(ctx, manager, id)
+        PlacedWidget(id, store.widgetStyle(id), w, h)
+    }
 
 private fun loadAvatar(store: Store): ImageBitmap? =
     store.avatarFile.takeIf { it.exists() }

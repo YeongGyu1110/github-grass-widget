@@ -92,6 +92,11 @@
     <string name="field_bg_opacity">Background opacity</string>
     <string name="add_widget">Add widget to home screen</string>
     <string name="add_widget_manual">Long-press your home screen, then add it from the widget list.</string>
+    <!-- Home screen widget list on the dashboard (after a widget is placed) -->
+    <string name="home_widgets_title">Home screen widgets</string>
+    <string name="add_widget_short">Add widget</string>
+    <!-- %1$s: color name, %2$s: theme name (e.g. Green · System theme) -->
+    <string name="widget_row_style">%1$s · %2$s theme</string>
     <string name="widget_settings_title">Widget settings</string>
     <string name="display_title">Show</string>
     <string name="display_header">Summary line</string>

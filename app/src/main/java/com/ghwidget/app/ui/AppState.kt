@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.data.GitHubAuth
 import com.ghwidget.app.data.Settings
+import com.ghwidget.app.data.WidgetStyle
 
 sealed interface Account {
     data object SignedOut : Account
@@ -23,8 +24,8 @@ data class HomeState(
     val requestingCode: Boolean = false,
     val loginError: String? = null,
     val canPinWidget: Boolean = true,
-    /** 홈 화면에 위젯이 하나라도 있는지 (없을 때만 추가 버튼을 보여준다) */
-    val widgetPlaced: Boolean = false,
+    /** 홈 화면에 놓인 이 앱의 위젯들 (잔디 화면에서 각 위젯의 설정을 연다) */
+    val widgets: List<PlacedWidget> = emptyList(),
     val versionName: String = "",
     /** GitHub 프로필 이미지 (받기 전이면 null → 이니셜 표시) */
     val avatar: ImageBitmap? = null,
@@ -46,10 +47,15 @@ class HomeActions(
     val onSignOut: () -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onPinWidget: () -> Unit = {},
+    /** 홈 화면에 놓인 위젯 하나의 위젯 설정 열기 */
+    val onOpenWidgetSettings: (Int) -> Unit = {},
     val onOpenUrl: (String) -> Unit = {},
     /** 잔디 알림 켜기/끄기 (켤 때 알림 권한 요청) */
     val onReminderToggle: (Boolean) -> Unit = {},
     val onOpenNotificationSettings: () -> Unit = {},
 )
+
+/** 홈 화면에 놓인 위젯 하나: 런처가 알려준 크기(dp)와 그 위젯의 모양 */
+data class PlacedWidget(val id: Int, val style: WidgetStyle, val widthDp: Float, val heightDp: Float)
 
 const val GITHUB_APPS_URL = "https://github.com/settings/applications"

@@ -61,6 +61,8 @@
     <string name="month_best">Best day</string>
     <string name="month_value_count">%1$s</string>
     <string name="month_value_days">%1$d</string>
+    <!-- Month view: a day before the 1-year record starts (for screen readers) -->
+    <string name="before_records">Before the 1-year record</string>
     <plurals name="value_contributions">
         <item quantity="one">%1$s contribution</item>
         <item quantity="other">%1$s contributions</item>

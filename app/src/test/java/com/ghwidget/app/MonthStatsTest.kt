@@ -31,6 +31,18 @@ class MonthStatsTest {
         assertEquals(MonthStats(total = 7, activeDays = 2, bestDay = 5), d.monthStats(YearMonth.of(2026, 12), LocalDate.of(2026, 12, 6)))
     }
 
+    /** 달력은 기록이 시작되는 1년 전 그달부터: 달마다 합계를 더하면 최근 1년 합계와 같다 */
+    @Test
+    fun calendarStartsAtFirstRecordedMonth() {
+        val d = data("2025-12-07" to 21, "2026-01-02" to 5, "2026-12-07" to 4)
+        val today = LocalDate.of(2026, 12, 7)
+        val months = d.calendarMonths(today)
+        assertEquals(13, months.size)
+        assertEquals(YearMonth.of(2025, 12), months.first())
+        assertEquals(YearMonth.of(2026, 12), months.last())
+        assertEquals(d.total, months.sumOf { d.monthStats(it, today).total })
+    }
+
     @Test
     fun emptyMonth() {
         assertEquals(MonthStats(0, 0, 0), data().monthStats(YearMonth.of(2026, 1), LocalDate.of(2026, 12, 6)))

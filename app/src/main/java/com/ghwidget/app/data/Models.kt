@@ -27,6 +27,19 @@ data class ContributionData(
 
     val lastDate: LocalDate? get() = days.lastOrNull()?.date
 
+    /** 기록이 시작되는 날 (GitHub 의 1년 그래프는 1년 전 주의 일요일부터) */
+    val firstDate: LocalDate? get() = days.firstOrNull()?.date
+
+    /**
+     * 달력에 보여줄 달: 기록이 시작되는 달(대개 일부만 있는 1년 전 그달)부터 이번 달까지.
+     * 그래서 달마다 합계를 더하면 GitHub 의 최근 1년 합계(total)와 같다. 기록이 없으면 최근 12개월
+     */
+    fun calendarMonths(today: LocalDate): List<YearMonth> {
+        val thisMonth = YearMonth.from(today)
+        val start = firstDate?.let(YearMonth::from)?.takeIf { !it.isAfter(thisMonth) } ?: thisMonth.minusMonths(11)
+        return generateSequence(start) { it.plusMonths(1) }.takeWhile { !it.isAfter(thisMonth) }.toList()
+    }
+
     /** 오늘(또는 오늘 기여가 아직 없다면 어제)부터 거꾸로 이어지는 연속 기여 일수 */
     fun currentStreak(today: LocalDate = LocalDate.now()): Int {
         var d = today

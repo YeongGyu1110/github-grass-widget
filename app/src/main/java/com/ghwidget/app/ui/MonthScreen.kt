@@ -70,7 +70,7 @@ private val CELL_INSET = 6.dp
 /**
  * 한 달을 크게: 칸마다 날짜와 그날 기여 수, 위에 그달 합계·기여한 날·하루 최고.
  * 잔디 화면의 1년 달력에서 달을 눌러 연다. 좌우로 밀거나 아래의 버튼으로 앞뒤 달로 넘긴다
- * (잔디 화면과 같은 최근 12개월 안에서).
+ * (잔디 화면의 1년 달력과 같은 달들: 기록이 시작되는 1년 전 그달부터 이번 달까지).
  */
 @Composable
 fun MonthScreen(data: ContributionData, month: YearMonth, onMonthChange: (YearMonth) -> Unit, onBack: () -> Unit) {
@@ -78,7 +78,7 @@ fun MonthScreen(data: ContributionData, month: YearMonth, onMonthChange: (YearMo
     val levels = Palette.of(PaletteId.GREEN, dark = c.isDark).levels
     val today = LocalDate.now()
     val thisMonth = YearMonth.from(today)
-    val months = remember(thisMonth) { (11 downTo 0).map { thisMonth.minusMonths(it.toLong()) } }
+    val months = remember(data, thisMonth) { data.calendarMonths(today) }
     val pager = rememberPagerState(initialPage = months.indexOf(month).coerceAtLeast(0)) { months.size }
     val scope = rememberCoroutineScope()
     val titleFormat = remember { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "yMMMM")) }
@@ -202,7 +202,7 @@ private fun MonthGrid(data: ContributionData, month: YearMonth, levels: IntArray
                     val cell = Modifier.weight(1f).aspectRatio(1f)
                     if (d in 1..month.lengthOfMonth()) {
                         val date = month.atDay(d)
-                        DayCell(date, data.byDate[date], levels, today, nf, dayFormat, cell)
+                        DayCell(date, data.byDate[date], levels, today, data.firstDate, nf, dayFormat, cell)
                     } else {
                         Spacer(cell)
                     }
@@ -214,7 +214,7 @@ private fun MonthGrid(data: ContributionData, month: YearMonth, levels: IntArray
 
 /**
  * 하루 칸: 잔디 색 위에 왼쪽 위 날짜, 오른쪽 아래 기여 수. 오늘은 테두리,
- * 아직 오지 않은 날은 1년 달력처럼 테두리만
+ * 아직 오지 않은 날은 1년 달력처럼 테두리만, 기록이 시작되기 전의 날(1년 전 그달 앞부분)은 날짜만 흐리게
  */
 @Composable
 private fun DayCell(
@@ -222,11 +222,24 @@ private fun DayCell(
     day: ContributionDay?,
     levels: IntArray,
     today: LocalDate,
+    firstDate: LocalDate?,
     nf: NumberFormat,
     dayFormat: DateTimeFormatter,
     modifier: Modifier,
 ) {
     val c = AppTheme.colors
+    if (firstDate != null && date.isBefore(firstDate)) {
+        val spoken = date.format(dayFormat) + ", " + stringResource(R.string.before_records)
+        Box(modifier.clearAndSetSemantics { contentDescription = spoken }.padding(horizontal = CELL_INSET, vertical = 4.dp)) {
+            Text(
+                "${date.dayOfMonth}",
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TABULAR),
+                color = c.mutedForeground.copy(alpha = 0.5f),
+                modifier = Modifier.align(Alignment.TopStart),
+            )
+        }
+        return
+    }
     val future = date.isAfter(today)
     val isToday = date == today
     val count = if (future) 0 else day?.count ?: 0

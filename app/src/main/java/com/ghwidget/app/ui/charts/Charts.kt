@@ -187,7 +187,10 @@ private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints 
 }
 
 /**
- * 최근 12개월을 벽걸이 달력처럼: 한 달씩 작은 달력(7열)으로 세 달씩 네 줄.
+ * 최근 1년을 벽걸이 달력처럼: 한 달씩 작은 달력(7열)으로 세 달씩.
+ * 기록이 시작되는 1년 전 그달(일부만 있음)부터 이번 달까지라 대개 13달이고, 달마다 합계를 더하면
+ * 제목의 최근 1년 합계와 같다. 이번 달이 마지막 줄 끝에 오도록 뒤에서부터 세 달씩 묶어,
+ * 남는 1년 전 달은 맨 윗줄에 혼자 둔다. 기록 범위 앞의 날은 그리지 않는다.
  * 달 이름 옆에 그달 합계를 적고, 가장 많은 달은 진하게. 오늘 이후의 날은 테두리만 그려
  * 이번 달이 어디까지 왔는지 보인다. 달을 누르면 onOpenMonth 로 그 달을 크게 연다
  * (작은 칸 하나를 겨눠 누르지 않아도 되고, 아직 오지 않은 날을 눌러도 반응이 있다).
@@ -200,7 +203,13 @@ fun YearCalendar(
     link: MonthLink,
 ) {
     val thisMonth = YearMonth.from(today)
-    val months = remember(thisMonth) { (11 downTo 0).map { thisMonth.minusMonths(it.toLong()) } }
+    val months = remember(data, thisMonth) { data.calendarMonths(today) }
+    // 이번 달이 마지막 줄 끝에 오도록 뒤에서부터 세 달씩, 남는 달은 맨 윗줄에
+    val rows = remember(months) {
+        val lead = months.size % 3
+        (if (lead > 0) listOf(months.take(lead)) else emptyList()) + months.drop(lead).chunked(3)
+    }
+    val firstDate = data.firstDate
     val totals = remember(data, thisMonth) {
         months.associateWith { ym -> data.days.filter { YearMonth.from(it.date) == ym }.sumOf { it.count } }
     }
@@ -212,7 +221,7 @@ fun YearCalendar(
 
     // 블록 사이는 가로 16dp, 세로 20dp (누르는 자리의 여백을 빼고)
     Column(Modifier.bleed(BLOCK_PAD), verticalArrangement = Arrangement.spacedBy(20.dp - BLOCK_PAD * 2)) {
-        months.chunked(3).forEach { row ->
+        rows.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp - BLOCK_PAD * 2)) {
                 row.forEach { ym ->
                     MonthBlock(
@@ -220,11 +229,13 @@ fun YearCalendar(
                         ym,
                         ym.format(if (ym == months.first() || ym.monthValue == 1) yearMonthFormat else monthFormat),
                         totals[ym] ?: 0, ym == best,
-                        data, levels, today, firstDay,
+                        data, levels, today, firstDay, firstDate,
                         highlight = ym == link.highlight,
                         onHighlightShown = link.onHighlightShown,
                     ) { link.onOpen(ym) }
                 }
+                // 혼자 있는 1년 전 달도 다른 줄의 달과 같은 폭으로
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -242,6 +253,8 @@ private fun MonthBlock(
     levels: IntArray,
     today: LocalDate,
     firstDay: java.time.DayOfWeek,
+    /** 기록이 시작되는 날. 그 앞의 날은 그리지 않는다 */
+    firstDate: LocalDate?,
     /** 한 달 화면에서 막 돌아온 달: 보이는 자리로 가져와 잠깐 밝힌다 */
     highlight: Boolean,
     onHighlightShown: () -> Unit,
@@ -312,6 +325,7 @@ private fun MonthBlock(
                     val date = month.atDay(d)
                     val i = offset + d - 1
                     val topLeft = Offset((i % 7) * step, (i / 7) * step)
+                    if (firstDate != null && date.isBefore(firstDate)) continue
                     if (date.isAfter(today)) drawCellOutline(c.border, topLeft, size, radius)
                     else drawRoundRect(Color(levels[data.byDate[date]?.level ?: 0]), topLeft, size, radius)
                 }

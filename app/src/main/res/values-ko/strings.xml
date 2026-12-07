@@ -55,6 +55,8 @@
     <string name="month_best">하루 최고</string>
     <string name="month_value_count">%1$s회</string>
     <string name="month_value_days">%1$d일</string>
+    <!-- 한 달 화면에서 1년 기록이 시작되기 전의 날 (화면 읽기용) -->
+    <string name="before_records">1년 기록 이전</string>
     <plurals name="value_contributions">
         <item quantity="other">%1$s회</item>
     </plurals>

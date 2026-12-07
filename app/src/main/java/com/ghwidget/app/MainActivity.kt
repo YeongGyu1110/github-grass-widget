@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -19,6 +20,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
+import androidx.browser.customtabs.CustomTabsClient
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -245,7 +248,7 @@ private fun MainRoute(activity: ComponentActivity) {
                 )
             }
         },
-        onOpenUrl = { url -> runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
+        onOpenUrl = { url -> openInAppBrowser(ctx, url) },
         onReminderToggle = { on ->
             when {
                 !on -> applySettings(settings.copy(reminderEnabled = false))
@@ -389,5 +392,26 @@ private fun loadAvatar(store: Store): ImageBitmap? =
 private fun openGitHubWithCode(ctx: Context, code: GitHubAuth.DeviceCode) {
     ctx.getSystemService(ClipboardManager::class.java)
         ?.setPrimaryClip(ClipData.newPlainText(ctx.getString(R.string.login_code_clip_label), code.userCode))
-    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(code.verificationUri))) }
+    openInAppBrowser(ctx, code.verificationUri)
+}
+
+/**
+ * 웹 페이지를 앱 위에 뜨는 브라우저 탭(Custom Tabs)으로 연다. 닫으면 바로 앱으로 돌아온다.
+ * 브라우저를 직접 정해서 연다: 그냥 열면 GitHub 앱이 링크를 가로채거나, 기본 브라우저를 정하지 않은 폰에서는
+ * 브라우저 선택 창이 뜬다. Custom Tabs 를 지원한다고 확인된 브라우저 > 기본 브라우저 > 설치된 첫 브라우저 순
+ * (일부 기기는 Custom Tabs 지원 여부 조회가 안 되지만, Chrome·삼성 인터넷은 그래도 탭으로 연다)
+ */
+private fun openInAppBrowser(ctx: Context, url: String) {
+    val uri = Uri.parse(url)
+    val pm = ctx.packageManager
+    val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://")).addCategory(Intent.CATEGORY_BROWSABLE)
+    val browsers = pm.queryIntentActivities(web, PackageManager.MATCH_ALL).map { it.activityInfo.packageName }.distinct()
+    val default = pm.resolveActivity(web, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName?.takeIf { it in browsers }
+    val pkg = CustomTabsClient.getPackageName(ctx, browsers) ?: default ?: browsers.firstOrNull()
+    if (pkg != null) {
+        val tab = CustomTabsIntent.Builder().setShowTitle(true).build()
+        tab.intent.setPackage(pkg)
+        if (runCatching { tab.launchUrl(ctx, uri) }.isSuccess) return
+    }
+    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
 }

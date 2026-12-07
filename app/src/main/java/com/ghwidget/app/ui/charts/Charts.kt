@@ -82,13 +82,21 @@ internal fun readableOn(fill: Color): Color {
 /**
  * 최근 7일을 큰 잔디 칸으로: 칸 안에 그날 기여 수, 아래에 요일 (마지막 칸은 '오늘').
  * 오늘 아직 기여가 없으면 오늘 칸은 점선 테두리만 있는 빈 칸 → 채워야 할 자리로 보인다.
+ * 칸을 누르면 그날이 든 달을 크게 연다 (onOpenMonth).
  */
 @Composable
-fun WeekStrip(data: ContributionData, levels: IntArray, today: LocalDate) {
+fun WeekStrip(
+    data: ContributionData,
+    levels: IntArray,
+    today: LocalDate,
+    onOpenMonth: (YearMonth) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val c = AppTheme.colors
     val nf = remember { NumberFormat.getIntegerInstance() }
     val shape = RoundedCornerShape(percent = (CELL_RADIUS * 100).toInt())
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // 칸 사이 6dp (누르는 자리를 칸 둘레로 3dp씩 넓힌 만큼 뺀다)
+    Row(modifier.fillMaxWidth().bleed(WEEK_PAD), horizontalArrangement = Arrangement.spacedBy(6.dp - WEEK_PAD * 2)) {
         for (back in 6 downTo 0) {
             val date = today.minusDays(back.toLong())
             val day = data.byDate[date]
@@ -97,7 +105,12 @@ fun WeekStrip(data: ContributionData, levels: IntArray, today: LocalDate) {
             val label = if (isToday) stringResource(R.string.today) else date.dayOfWeek.getDisplayName(JTextStyle.SHORT, Locale.getDefault())
             val spoken = if (count == 0) stringResource(R.string.no_contributions) else pluralResource(R.plurals.value_contributions, count, nf.format(count))
             Column(
-                Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "$label, $spoken" },
+                Modifier
+                    .weight(1f)
+                    .clip(Radius.control)
+                    .clickable(onClickLabel = stringResource(R.string.open_month), role = Role.Button) { onOpenMonth(YearMonth.from(date)) }
+                    .semantics(mergeDescendants = true) { contentDescription = "$label, $spoken" }
+                    .padding(WEEK_PAD),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -160,6 +173,9 @@ private const val HIGHLIGHT_FADE_MS = 700
 /** 달 블록의 누르는 자리: 달력 둘레로 이만큼 넓혀 물결이 글자·칸에 딱 붙지 않게 */
 private val BLOCK_PAD = 6.dp
 
+/** 최근 7일 칸의 누르는 자리: 칸과 요일 둘레로 이만큼 */
+private val WEEK_PAD = 3.dp
+
 /** 안쪽 여백을 둔 만큼 바깥으로 넓혀, 둘레의 자리와 화면 여백은 그대로 둔다 */
 private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints ->
     val px = by.roundToPx()
@@ -195,7 +211,7 @@ fun YearCalendar(
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp - BLOCK_PAD * 2)) {
                 row.forEach { ym ->
                     MonthBlock(
-                        Modifier.weight(1f).sharedMonth(enabled = ym == link.linked),
+                        Modifier.weight(1f).sharedMonth(enabled = link.linksBlock(ym)),
                         ym, ym.format(monthFormat), totals[ym] ?: 0, ym == best,
                         data, levels, today, firstDay,
                         highlight = ym == link.highlight,

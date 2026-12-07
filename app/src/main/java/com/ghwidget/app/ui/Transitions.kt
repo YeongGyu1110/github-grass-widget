@@ -28,15 +28,26 @@ val LocalScreenAnimationScope = staticCompositionLocalOf<AnimatedVisibilityScope
 
 private const val MONTH_KEY = "month"
 
-/** 잔디 화면에서 한 달 화면을 여는 길과, 돌아왔을 때 어느 달로 돌아왔는지 */
+/**
+ * 잔디 화면에서 한 달 화면을 여는 길(1년 달력의 달 블록, 최근 7일 칸)과,
+ * 돌아왔을 때 어디로 돌아왔는지. 전환은 연 자리에서 시작해 연 자리로 돌아온다
+ */
 class MonthLink(
-    /** 한 달 화면과 이어진 달 (열려 있거나 마지막으로 본 달). 그 블록이 전환의 출발점·도착점 */
+    /** 한 달 화면과 이어진 달 (열려 있거나 마지막으로 본 달) */
     val linked: YearMonth? = null,
+    /** 최근 7일 칸에서 열었음: 1년 달력의 블록 대신 최근 7일 줄이 출발점·도착점 */
+    val fromWeek: Boolean = false,
     /** 한 달 화면에서 막 돌아온 달: 그 블록을 보이는 자리로 가져와 잠깐 밝힌다 */
     val highlight: YearMonth? = null,
     val onHighlightShown: () -> Unit = {},
+    /** 1년 달력의 달 블록에서 열기 */
     val onOpen: (YearMonth) -> Unit = {},
-)
+    /** 최근 7일 칸에서 열기 */
+    val onOpenFromWeek: (YearMonth) -> Unit = {},
+) {
+    /** 1년 달력에서 이 달 블록이 전환의 출발점·도착점인지 */
+    fun linksBlock(month: YearMonth) = !fromWeek && month == linked
+}
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable

@@ -52,7 +52,7 @@ private const val FADE_IN_MS = 220
 
 /**
  * 로그인 전에는 소개·로그인 화면. 로그인 후에는 잔디 화면 하나이고, 그 위로
- * 한 달 크게 보기(1년 달력에서 달을 누름)를 열거나, 아래에서 시트를 올린다:
+ * 한 달 크게 보기(1년 달력의 달이나 최근 7일 칸을 누름)를 열거나, 아래에서 시트를 올린다:
  * 잔디 알림(잔디 화면의 알림 줄), 설정(오른쪽 위 톱니바퀴: 계정·버전).
  * 위젯 모양은 앱이 아니라 홈 화면의 위젯 설정(WidgetConfigActivity)에서 바꾼다.
  *
@@ -71,14 +71,25 @@ fun MainScreen(state: HomeState, actions: HomeActions) {
     var screen by rememberSaveable { mutableStateOf(Screen.DASHBOARD) }
     // 열려 있는 달, 닫은 뒤에는 마지막으로 본 달 (잔디 화면에서 그 블록으로 돌아가 밝힌다)
     var month by rememberSaveable { mutableStateOf<String?>(null) }
+    // 최근 7일 칸에서 연 달. 그 달을 보는 동안은 최근 7일 줄에서 열리고 그리로 돌아간다
+    // (다른 달로 넘겨 보면 1년 달력의 그 달 블록으로)
+    var weekMonth by rememberSaveable { mutableStateOf<String?>(null) }
     // 한 달 화면에서 막 돌아왔음: 그 달 블록을 보이는 자리로 가져와 잠깐 밝힌다
     var returned by rememberSaveable { mutableStateOf(false) }
     // 잔디 화면은 다른 화면을 여는 동안 사라지므로 스크롤 위치를 여기서 들고 있는다
     val dashboardScroll = rememberScrollState()
     val data = state.data
+    val fromWeek = weekMonth != null && weekMonth == month
 
+    fun openMonth(ym: YearMonth, fromWeekStrip: Boolean) {
+        month = ym.toString()
+        weekMonth = if (fromWeekStrip) ym.toString() else null
+        returned = false
+        screen = Screen.MONTH
+    }
     fun closeMonth() {
-        returned = true
+        // 최근 7일 줄로 돌아가면 시선이 이미 그 자리에 있어 따로 밝히지 않는다
+        returned = !(weekMonth != null && weekMonth == month)
         screen = Screen.DASHBOARD
     }
     // 데이터가 사라졌으면 (로그아웃 등) 한 달 화면을 닫는다
@@ -146,13 +157,11 @@ fun MainScreen(state: HomeState, actions: HomeActions) {
                             onOpenReminder = { reminderOpen = true },
                             monthLink = MonthLink(
                                 linked = open,
-                                highlight = open.takeIf { returned },
+                                fromWeek = fromWeek,
+                                highlight = open.takeIf { returned && !fromWeek },
                                 onHighlightShown = { returned = false },
-                                onOpen = {
-                                    month = it.toString()
-                                    returned = false
-                                    screen = Screen.MONTH
-                                },
+                                onOpen = { openMonth(it, fromWeekStrip = false) },
+                                onOpenFromWeek = { openMonth(it, fromWeekStrip = true) },
                             ),
                         )
                     }

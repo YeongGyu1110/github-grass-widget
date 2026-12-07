@@ -71,58 +71,63 @@ fun DashboardScreen(
     monthLink: MonthLink,
 ) {
     val c = AppTheme.colors
-    val account = state.account as? Account.SignedIn
+    // 이 앱은 위젯이 본체라, 홈 화면에 아직 없을 때만 놓는 방법을 알려 준다 (놓고 나면 사라진다)
+    val addWidget: (@Composable () -> Unit)? =
+        if (state.widgetPlaced) null else ({ AddWidget(state.canPinWidget, actions.onPinWidget) })
     PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = actions.onRefresh) {
         ScrollPage(scrollState = scrollState) {
-            // 계정 + 동기화 상태 + 설정
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                Avatar(account?.login, state.avatar, size = 40.dp)
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text(
-                        account?.login ?: stringResource(R.string.checking_account),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = c.foreground,
-                    )
-                    Text(
-                        when {
-                            state.refreshing -> stringResource(R.string.syncing)
-                            state.waitingForNetwork -> stringResource(R.string.waiting_for_network)
-                            state.data != null -> stringResource(R.string.dashboard_synced, relativeTime(LocalContext.current, state.data.fetchedAt))
-                            else -> stringResource(R.string.no_data_yet)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = c.mutedForeground,
-                    )
-                }
+            // 동기화 상태 + 설정 한 줄. 계정 이름·사진은 나에게 새 정보가 아니라 설정 시트에만 둔다
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when {
+                        state.refreshing -> stringResource(R.string.syncing)
+                        state.waitingForNetwork -> stringResource(R.string.waiting_for_network)
+                        state.data != null -> stringResource(R.string.dashboard_synced, relativeTime(LocalContext.current, state.data.fetchedAt))
+                        else -> stringResource(R.string.no_data_yet)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.mutedForeground,
+                    modifier = Modifier.weight(1f),
+                )
                 // 48dp 누를 자리의 아이콘이 화면 오른쪽 여백에 맞도록 살짝 민다
                 IconButton(onClick = onOpenSettings, modifier = Modifier.offset(x = 12.dp)) {
                     Icon(AppIcons.Settings, stringResource(R.string.settings_title), tint = c.foreground, modifier = Modifier.size(24.dp))
                 }
             }
 
-            // 이 앱은 위젯이 본체라, 홈 화면에 아직 없을 때만 놓는 방법을 알려 준다 (놓고 나면 사라진다)
-            if (!state.widgetPlaced) AddWidget(state.canPinWidget, actions.onPinWidget)
-
             val data = state.data
             when {
                 data != null && data.days.isNotEmpty() -> {
                     if (state.error != null) Alert(stringResource(R.string.sync_failed), state.error)
-                    Dashboard(data, state, monthLink, onOpenReminder)
+                    Dashboard(data, state, monthLink, onOpenReminder, addWidget)
                 }
                 // 첫 동기화가 실패했으면 "불러오는 중"을 띄워 두지 않고 이유와 다시 시도 버튼을 보여준다
-                state.error != null && !state.refreshing -> FirstSyncFailed(state.error, actions.onRefresh)
-                else -> Loading()
+                state.error != null && !state.refreshing -> {
+                    FirstSyncFailed(state.error, actions.onRefresh)
+                    addWidget?.invoke()
+                }
+                else -> {
+                    Loading()
+                    addWidget?.invoke()
+                }
             }
         }
     }
 }
 
 /**
- * 잔디 화면: 위는 "지금"(연속 기록, 오늘, 최근 7일), 아래는 "1년"(달마다 작은 달력).
+ * 잔디 화면: 위는 "지금"(연속 기록, 오늘, 최근 7일, 잔디 알림), 아래는 "1년"(달마다 작은 달력).
  * 이 앱의 일은 위젯과 연속 기록 알림이라, 열자마자 오늘 칸을 채웠는지부터 보이게 한다.
+ * 위젯 추가(아직 홈 화면에 없을 때)는 두 덩어리 사이에: 처음 쓰는 사람에게 보이되 연속 기록을 밀어내지 않게
  */
 @Composable
-private fun Dashboard(data: ContributionData, state: HomeState, monthLink: MonthLink, onOpenReminder: () -> Unit) {
+private fun Dashboard(
+    data: ContributionData,
+    state: HomeState,
+    monthLink: MonthLink,
+    onOpenReminder: () -> Unit,
+    addWidget: (@Composable () -> Unit)?,
+) {
     val c = AppTheme.colors
     val levels = Palette.of(PaletteId.GREEN, dark = c.isDark).levels
     // 자정까지 남은 시간을 보여주므로 1분마다 다시 그린다
@@ -139,8 +144,17 @@ private fun Dashboard(data: ContributionData, state: HomeState, monthLink: Month
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             StreakHeader(data, today)
             TodayStatus(data, today, now)
-            WeekStrip(data, levels, today)
+            // 칸을 누르면 그날이 든 달을 크게 (화면 가운데, 엄지가 닿는 자리의 입구)
+            WeekStrip(
+                data, levels, today,
+                onOpenMonth = monthLink.onOpenFromWeek,
+                modifier = Modifier.sharedMonth(enabled = monthLink.fromWeek && monthLink.linked != null),
+            )
             ReminderRow(state, todayEmpty = (data.byDate[today]?.count ?: 0) == 0, onClick = onOpenReminder)
+        }
+        if (addWidget != null) {
+            Spacer(Modifier.height(28.dp))
+            addWidget()
         }
         Spacer(Modifier.height(44.dp))
         YearSection(data, levels, today, monthLink)

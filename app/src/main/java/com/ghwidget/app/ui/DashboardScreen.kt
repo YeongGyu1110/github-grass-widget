@@ -304,6 +304,8 @@ private fun YearSection(data: ContributionData, levels: IntArray, today: LocalDa
 /**
  * 홈 화면 위젯 자리. 아직 하나도 없으면 놓는 버튼만,
  * 놓았으면 위젯마다 작은 그림과 모양 요약을 보여주고 누르면 그 위젯의 설정을 연다.
+ * 줄 제목은 위젯마다 다르게: 얼마나 보여주는지(크기에 따라 "최근 23주")와 색. 모두 "위젯 설정"이면
+ * 위젯이 여럿일 때 작은 그림으로만 구별해야 한다.
  * 다른 크기·모양으로 하나 더 놓을 수 있게 제목 줄 오른쪽에 '추가'를 둔다
  */
 @Composable
@@ -342,13 +344,18 @@ private fun HomeWidgets(
                 )
             }
         }
+        // 실제 위젯과 같은 밀도로 계산해야 보여주는 주 수가 위젯과 같다
+        val density = LocalContext.current.resources.displayMetrics.density
         widgets.forEachIndexed { i, w ->
             if (i > 0) AppDivider()
+            val weeks = remember(w, data, density) { GraphRenderer.weeksShown(w.widthDp, w.heightDp, density, w.style, data) }
+            val color = stringResource(w.style.palette.label)
             ListRow(
-                stringResource(R.string.widget_settings_title),
-                description = stringResource(R.string.widget_row_style, stringResource(w.style.palette.label), themeLabels.getValue(w.style.theme)),
+                if (weeks > 0) pluralResource(R.plurals.widget_row_title, weeks, weeks, color) else color,
+                description = stringResource(R.string.widget_row_detail, themeLabels.getValue(w.style.theme), w.style.bgOpacity),
                 showChevron = true,
                 onClick = { onOpen(w.id) },
+                onClickLabel = stringResource(R.string.widget_settings_title),
                 leading = { WidgetThumb(w, data) },
             )
         }

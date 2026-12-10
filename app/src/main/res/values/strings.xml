@@ -107,8 +107,14 @@
     <!-- Home screen widget list on the dashboard (after a widget is placed) -->
     <string name="home_widgets_title">Home screen widgets</string>
     <string name="add_widget_short">Add widget</string>
-    <!-- %1$s: color name, %2$s: theme name (e.g. Green · System theme) -->
-    <string name="widget_row_style">%1$s · %2$s theme</string>
+    <!-- One row per placed widget: how much it shows (its size) and its color, so rows can be told apart.
+         %1$d: weeks the widget shows, %2$s: color name (e.g. Last 23 weeks · Green) -->
+    <plurals name="widget_row_title">
+        <item quantity="one">Last %1$d week · %2$s</item>
+        <item quantity="other">Last %1$d weeks · %2$s</item>
+    </plurals>
+    <!-- %1$s: theme name, %2$d: background opacity (e.g. System theme · 100% background) -->
+    <string name="widget_row_detail">%1$s theme · %2$d%% background</string>
     <string name="widget_settings_title">Widget settings</string>
     <!-- Leaving widget settings with changes that were not saved with Done -->
     <string name="discard_changes_title">Discard changes?</string>

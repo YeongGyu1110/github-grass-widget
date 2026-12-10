@@ -46,6 +46,69 @@ object GraphRenderer {
     /** 비트맵 한 장 최대 픽셀 수 (RemoteViews 비트맵 메모리 제한 대비) */
     private const val MAX_PIXELS = 1_200_000f
 
+    /**
+     * 위젯이 보여주는 주(week) 수. 그릴 때와 같은 계산이라 실제 위젯과 같다.
+     * 잔디 화면의 위젯 목록에서 크기가 다른 위젯끼리 구별하는 데 쓴다 ("최근 23주").
+     * 기록이 없어 잔디 대신 안내 문구를 그릴 때는 0
+     */
+    fun weeksShown(widthDp: Float, heightDp: Float, density: Float, style: WidgetStyle, data: ContributionData?): Int {
+        if (data == null || data.days.isEmpty()) return 0
+        val d = effectiveDensity(widthDp, heightDp, density)
+        val area = contentArea(pixelSize(widthDp, d).toFloat(), pixelSize(heightDp, d).toFloat(), heightDp, d, style, data)
+        return gridLayout(area, d, style, maxWeeks(data))?.weeks ?: 0
+    }
+
+    /** 비트맵이 너무 크면 밀도를 낮춰 픽셀 수를 줄인다 */
+    private fun effectiveDensity(widthDp: Float, heightDp: Float, density: Float): Float {
+        val pixels = widthDp * density * heightDp * density
+        return if (pixels > MAX_PIXELS) density * sqrt(MAX_PIXELS / pixels) else density
+    }
+
+    private fun pixelSize(dp: Float, d: Float): Int = max(1, (dp * d).toInt())
+
+    /** 그래프가 들어갈 자리: 둘레 여백을 빼고, 요약 줄을 보이면 그 아래부터 */
+    private class Area(val headerTop: Float, val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+    private fun contentArea(w: Float, h: Float, heightDp: Float, d: Float, style: WidgetStyle, data: ContributionData?): Area {
+        val pad = (if (heightDp < 90f) 8f else PAD) * d
+        val top = if (style.showHeader && data != null) pad + (HEADER_H + HEADER_GAP) * d else pad
+        return Area(headerTop = pad, left = pad, top = top, right = w - pad, bottom = h - pad)
+    }
+
+    /** 기록에 있는 주 수 (위젯이 이보다 많이 보여줄 수는 없다). 기록이 없으면 GitHub 1년 그래프의 53주 */
+    private fun maxWeeks(data: ContributionData?): Int {
+        val first = data?.days?.firstOrNull()?.date ?: return 53
+        val last = data.lastDate ?: return 53
+        return (ChronoUnit.WEEKS.between(weekStart(first), weekStart(last)) + 1).toInt()
+    }
+
+    /** 잔디 칸 배치: 몇 주를, 어떤 칸 크기로, 어디에 (월 이름 줄 포함) */
+    private class Grid(val weeks: Int, val cell: Float, val gap: Float, val x0: Float, val y0: Float, val monthH: Float)
+
+    private fun gridLayout(a: Area, d: Float, style: WidgetStyle, maxWeeks: Int): Grid? {
+        val areaW = a.right - a.left
+        var monthH = if (style.showMonths) MONTH_H * d else 0f
+        if (a.bottom - a.top - monthH < 35f * d) monthH = 0f   // 너무 낮으면 월 표시 생략
+        val areaH = a.bottom - a.top - monthH
+        if (areaW <= 0f || areaH <= 0f) return null
+
+        val r = GAP_RATIO
+        val growCap = max(BASE_CELL * d, areaW / (MIN_WEEKS + (MIN_WEEKS - 1) * r))
+        val sH = min(areaH / (7 + 6 * r), min(MAX_CELL * d, growCap))
+        // 칸 크기가 딱 N주에 맞춰진 경우 부동소수점 오차로 N-1 주가 되지 않도록 조금 여유를 둔다
+        val weeks = floor((areaW + sH * r) / (sH * (1 + r)) + 1e-3f).toInt().coerceIn(1, maxWeeks)
+        val s = min(sH, areaW / (weeks + (weeks - 1) * r))
+        val g = s * r
+        val gridW = weeks * s + (weeks - 1) * g
+        val gridH = 7 * s + 6 * g
+        return Grid(
+            weeks = weeks, cell = s, gap = g,
+            x0 = a.left + (areaW - gridW) / 2f,
+            y0 = a.top + monthH + (areaH - gridH) / 2f,
+            monthH = monthH,
+        )
+    }
+
     fun render(
         res: Resources,
         widthDp: Float,
@@ -56,12 +119,9 @@ object GraphRenderer {
         data: ContributionData?,
         message: String?,
     ): Bitmap {
-        var d = density
-        val pixels = widthDp * d * heightDp * d
-        if (pixels > MAX_PIXELS) d *= sqrt(MAX_PIXELS / pixels)
-
-        val w = max(1, (widthDp * d).toInt())
-        val h = max(1, (heightDp * d).toInt())
+        val d = effectiveDensity(widthDp, heightDp, density)
+        val w = pixelSize(widthDp, d)
+        val h = pixelSize(heightDp, d)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val pal = Palette.of(style.palette, dark)
@@ -76,25 +136,19 @@ object GraphRenderer {
             paint.alpha = 255
         }
 
-        val pad = (if (heightDp < 90f) 8f else PAD) * d
-        var top = pad
-        val left = pad
-        val right = w - pad
-        val bottom = h - pad
-
+        val area = contentArea(w.toFloat(), h.toFloat(), heightDp, d, style, data)
         val text = TextPaint(Paint.ANTI_ALIAS_FLAG)
 
         if (style.showHeader && data != null) {
-            drawHeader(res, canvas, text, pal, d, left, right, top, data.username, data)
-            top += (HEADER_H + HEADER_GAP) * d
+            drawHeader(res, canvas, text, pal, d, area.left, area.right, area.headerTop, data.username, data)
         }
 
         if (data == null || data.days.isEmpty()) {
-            drawMessage(canvas, text, pal, d, left, top, right, bottom, message ?: res.getString(R.string.loading))
+            drawMessage(canvas, text, pal, d, area.left, area.top, area.right, area.bottom, message ?: res.getString(R.string.loading))
             return bmp
         }
 
-        drawGraph(canvas, paint, text, pal, d, style, data, left, top, right, bottom)
+        drawGraph(canvas, paint, text, pal, d, style, data, area)
         return bmp
     }
 
@@ -161,31 +215,18 @@ object GraphRenderer {
 
     private fun drawGraph(
         canvas: Canvas, paint: Paint, text: TextPaint, pal: Palette, d: Float,
-        style: WidgetStyle, data: ContributionData,
-        left: Float, top: Float, right: Float, bottom: Float,
+        style: WidgetStyle, data: ContributionData, area: Area,
     ) {
         val first = data.days.first().date
         val last = data.lastDate!!
         val lastWeekStart = weekStart(last)
-        val maxWeeks = (ChronoUnit.WEEKS.between(weekStart(first), lastWeekStart) + 1).toInt()
-
-        val areaW = right - left
-        var monthH = if (style.showMonths) MONTH_H * d else 0f
-        if (bottom - top - monthH < 35f * d) monthH = 0f   // 너무 낮으면 월 표시 생략
-        val areaH = bottom - top - monthH
-        if (areaW <= 0f || areaH <= 0f) return
-
-        val r = GAP_RATIO
-        val growCap = max(BASE_CELL * d, areaW / (MIN_WEEKS + (MIN_WEEKS - 1) * r))
-        val sH = min(areaH / (7 + 6 * r), min(MAX_CELL * d, growCap))
-        // 칸 크기가 딱 N주에 맞춰진 경우 부동소수점 오차로 N-1 주가 되지 않도록 조금 여유를 둔다
-        val weeks = floor((areaW + sH * r) / (sH * (1 + r)) + 1e-3f).toInt().coerceIn(1, maxWeeks)
-        val s = min(sH, areaW / (weeks + (weeks - 1) * r))
-        val g = s * r
-        val gridW = weeks * s + (weeks - 1) * g
-        val gridH = 7 * s + 6 * g
-        val x0 = left + (areaW - gridW) / 2f
-        val y0 = top + monthH + (areaH - gridH) / 2f
+        val grid = gridLayout(area, d, style, maxWeeks(data)) ?: return
+        val weeks = grid.weeks
+        val s = grid.cell
+        val g = grid.gap
+        val x0 = grid.x0
+        val y0 = grid.y0
+        val monthH = grid.monthH
         val radius = s * 0.22f
 
         val firstColStart = lastWeekStart.minusWeeks((weeks - 1).toLong())

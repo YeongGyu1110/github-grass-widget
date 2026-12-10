@@ -398,6 +398,8 @@ fun ListRow(
     /** 오른쪽 끝 아이콘 (바깥 링크 등). showChevron 대신 */
     trailingIcon: ImageVector? = null,
     onClick: (() -> Unit)? = null,
+    /** 누르면 무엇을 하는지 화면 읽기 프로그램이 읽을 말 (제목만으로 알기 어려울 때. 예: 위젯 설정) */
+    onClickLabel: String? = null,
     /** 설명 줄 색 (경고 등). 없으면 흐린 글자색 */
     descriptionColor: Color? = null,
     /** 켜고 끄는 줄: 값을 주면 오른쪽에 스위치를 두고 줄 전체를 눌러도 바뀐다 */
@@ -415,7 +417,7 @@ fun ListRow(
                 when {
                     checked != null && onCheckedChange != null ->
                         Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-                    onClick != null -> Modifier.clickable(onClick = onClick, role = Role.Button)
+                    onClick != null -> Modifier.clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
                     else -> Modifier
                 },
             )

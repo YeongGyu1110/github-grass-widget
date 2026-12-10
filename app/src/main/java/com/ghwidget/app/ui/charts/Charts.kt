@@ -44,7 +44,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -59,6 +61,7 @@ import com.ghwidget.app.ui.sharedMonth
 import com.ghwidget.app.ui.theme.AppTheme
 import com.ghwidget.app.ui.theme.Radius
 import com.ghwidget.app.ui.theme.TABULAR
+import com.ghwidget.app.ui.theme.limitFontScale
 import java.text.NumberFormat
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as JTextStyle
@@ -98,6 +101,10 @@ fun WeekStrip(
     val c = AppTheme.colors
     val nf = remember { NumberFormat.getIntegerInstance() }
     val shape = RoundedCornerShape(percent = (CELL_RADIUS * 100).toInt())
+    // 칸과 그 아래 요일은 화면 폭의 1/7 이라 글자를 한도까지만 키운다 (넘치면 숫자 위가 잘렸다)
+    val density = LocalDensity.current
+    val countStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR).limitFontScale(density)
+    val labelStyle = MaterialTheme.typography.labelSmall.limitFontScale(density)
     // 칸 사이 6dp (누르는 자리를 칸 둘레로 3dp씩 넓힌 만큼 뺀다)
     Row(modifier.fillMaxWidth().bleed(WEEK_PAD), horizontalArrangement = Arrangement.spacedBy(6.dp - WEEK_PAD * 2)) {
         for (back in 6 downTo 0) {
@@ -129,14 +136,14 @@ fun WeekStrip(
                     if (count > 0) {
                         Text(
                             nf.format(count),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR),
+                            style = countStyle,
                             color = readableOn(fill),
                         )
                     }
                 }
                 Text(
                     label,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Medium),
+                    style = labelStyle.copy(fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Medium),
                     color = if (isToday) c.foreground else c.mutedForeground,
                     maxLines = 1,
                 )
@@ -186,10 +193,24 @@ private fun Modifier.bleed(by: Dp): Modifier = layout { measurable, constraints 
     layout(placeable.width - px * 2, placeable.height - px * 2) { placeable.place(-px, -px) }
 }
 
+/** 1년 달력의 달 블록 사이 (가로) */
+private val BLOCK_SPACING = 16.dp
+
+/** 달 이름 바로 뒤의 › 크기 */
+private val BLOCK_CHEVRON = 12.dp
+
 /**
- * 최근 1년을 벽걸이 달력처럼: 한 달씩 작은 달력(7열)으로 세 달씩.
+ * 1년 달력을 몇 줄로, 달 머리를 어떻게 놓을지.
+ * - columns: 한 줄에 몇 달. 보통 셋, 글자가 커서 셋으로는 달 이름과 합계가 한 줄에 들어가지 않으면 둘
+ * - inlineTotal: 합계를 달 이름과 같은 줄 오른쪽에. 둘로도 모자라면 이름 아래 줄에
+ *   (자리가 모자랄 때 달 이름이 "2025…"처럼 잘리지 않게: 어느 달인지가 합계보다 먼저)
+ */
+private data class YearLayout(val columns: Int, val inlineTotal: Boolean)
+
+/**
+ * 최근 1년을 벽걸이 달력처럼: 한 달씩 작은 달력(7열)으로 세 달씩 (글자가 크면 두 달씩, YearLayout).
  * 기록이 시작되는 1년 전 그달(일부만 있음)부터 이번 달까지라 대개 13달이고, 달마다 합계를 더하면
- * 제목의 최근 1년 합계와 같다. 이번 달이 마지막 줄 끝에 오도록 뒤에서부터 세 달씩 묶어,
+ * 제목의 최근 1년 합계와 같다. 이번 달이 마지막 줄 끝에 오도록 뒤에서부터 묶어,
  * 남는 1년 전 달은 맨 윗줄에 혼자 둔다. 기록 범위 앞의 날은 그리지 않는다.
  * 달 이름 옆에 그달 합계를 적고, 가장 많은 달은 진하게. 오늘 이후의 날은 테두리만 그려
  * 이번 달이 어디까지 왔는지 보인다. 달을 누르면 onOpenMonth 로 그 달을 크게 연다
@@ -204,11 +225,6 @@ fun YearCalendar(
 ) {
     val thisMonth = YearMonth.from(today)
     val months = remember(data, thisMonth) { data.calendarMonths(today) }
-    // 이번 달이 마지막 줄 끝에 오도록 뒤에서부터 세 달씩, 남는 달은 맨 윗줄에
-    val rows = remember(months) {
-        val lead = months.size % 3
-        (if (lead > 0) listOf(months.take(lead)) else emptyList()) + months.drop(lead).chunked(3)
-    }
     val firstDate = data.firstDate
     val totals = remember(data, thisMonth) {
         months.associateWith { ym -> data.days.filter { YearMonth.from(it.date) == ym }.sumOf { it.count } }
@@ -218,28 +234,65 @@ fun YearCalendar(
     val monthFormat = remember { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMM")) }
     // 첫 달과 1월에는 연도를 붙여 어디서 해가 바뀌는지 보이게 (작년 12월과 올해 12월을 헷갈리지 않게)
     val yearMonthFormat = remember { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), "yMMM")) }
+    val labels = remember(months) {
+        months.associateWith { ym -> ym.format(if (ym == months.first() || ym.monthValue == 1) yearMonthFormat else monthFormat) }
+    }
+    val nf = remember { NumberFormat.getIntegerInstance() }
+    val labelStyle = MaterialTheme.typography.labelMedium
+    val totalStyle = blockTotalStyle(isBest = true)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
 
-    // 블록 사이는 가로 16dp, 세로 20dp (누르는 자리의 여백을 빼고)
-    Column(Modifier.bleed(BLOCK_PAD), verticalArrangement = Arrangement.spacedBy(20.dp - BLOCK_PAD * 2)) {
-        rows.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp - BLOCK_PAD * 2)) {
-                row.forEach { ym ->
-                    MonthBlock(
-                        Modifier.weight(1f).sharedMonth(enabled = link.linksBlock(ym)),
-                        ym,
-                        ym.format(if (ym == months.first() || ym.monthValue == 1) yearMonthFormat else monthFormat),
-                        totals[ym] ?: 0, ym == best,
-                        data, levels, today, firstDay, firstDate,
-                        highlight = ym == link.highlight,
-                        onHighlightShown = link.onHighlightShown,
-                    ) { link.onOpen(ym) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // 가장 긴 달 이름과 가장 긴 합계가 한 줄에 들어가는지 재서 정한다 (글자 크기 설정·언어·숫자 자릿수에 따라)
+        val layout = remember(labels, totals, maxWidth, density, labelStyle, totalStyle) {
+            with(density) {
+                val labelW = labels.values.maxOfOrNull { measurer.measure(it, labelStyle).size.width } ?: 0
+                val totalW = totals.values.maxOfOrNull { measurer.measure(nf.format(it), totalStyle).size.width } ?: 0
+                val header = labelW + (BLOCK_CHEVRON + 4.dp).roundToPx() + totalW
+                fun blockWidth(columns: Int) = ((maxWidth - BLOCK_SPACING * (columns - 1)) / columns).roundToPx()
+                when {
+                    header <= blockWidth(3) -> YearLayout(columns = 3, inlineTotal = true)
+                    else -> YearLayout(columns = 2, inlineTotal = header <= blockWidth(2))
                 }
-                // 혼자 있는 1년 전 달도 다른 줄의 달과 같은 폭으로
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        val columns = layout.columns
+        // 이번 달이 마지막 줄 끝에 오도록 뒤에서부터 묶고, 남는 달은 맨 윗줄에
+        val rows = remember(months, columns) {
+            val lead = months.size % columns
+            (if (lead > 0) listOf(months.take(lead)) else emptyList()) + months.drop(lead).chunked(columns)
+        }
+        // 블록 사이는 가로 16dp, 세로 20dp (누르는 자리의 여백을 빼고)
+        Column(Modifier.bleed(BLOCK_PAD), verticalArrangement = Arrangement.spacedBy(20.dp - BLOCK_PAD * 2)) {
+            rows.forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(BLOCK_SPACING - BLOCK_PAD * 2)) {
+                    row.forEach { ym ->
+                        MonthBlock(
+                            Modifier.weight(1f).sharedMonth(enabled = link.linksBlock(ym)),
+                            ym,
+                            labels.getValue(ym),
+                            totals[ym] ?: 0, ym == best,
+                            layout.inlineTotal,
+                            data, levels, today, firstDay, firstDate,
+                            highlight = ym == link.highlight,
+                            onHighlightShown = link.onHighlightShown,
+                        ) { link.onOpen(ym) }
+                    }
+                    // 혼자 있는 1년 전 달도 다른 줄의 달과 같은 폭으로
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }
 }
+
+/** 달 블록의 합계 글자. 가장 많은 달은 진하게 */
+@Composable
+private fun blockTotalStyle(isBest: Boolean) = MaterialTheme.typography.labelSmall.copy(
+    fontFeatureSettings = TABULAR,
+    fontWeight = if (isBest) FontWeight.SemiBold else FontWeight.Medium,
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -249,6 +302,8 @@ private fun MonthBlock(
     label: String,
     total: Int,
     isBest: Boolean,
+    /** 합계를 달 이름과 같은 줄에 (아니면 이름 아래 줄에. YearLayout) */
+    inlineTotal: Boolean,
     data: ContributionData,
     levels: IntArray,
     today: LocalDate,
@@ -285,29 +340,40 @@ private fun MonthBlock(
             .semantics { contentDescription = "$label, $spoken" }
             .padding(BLOCK_PAD),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            // 달 이름 바로 뒤에 › : 누르면 열린다는 표시 (설명 문장 없이). 좁으면 이름이 줄어든다
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = c.foreground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Icon(AppIcons.ChevronRight, null, tint = c.mutedForeground, modifier = Modifier.size(12.dp))
-            }
-            Spacer(Modifier.width(4.dp))
+        // › : 누르면 열린다는 표시 (설명 문장 없이)
+        val chevron = @Composable {
+            Icon(AppIcons.ChevronRight, null, tint = c.mutedForeground, modifier = Modifier.size(BLOCK_CHEVRON))
+        }
+        val totalLabel = @Composable {
+            Text(totalText, style = blockTotalStyle(isBest), color = if (isBest) c.foreground else c.mutedForeground, maxLines = 1)
+        }
+        val name = @Composable { modifier: Modifier ->
             Text(
-                totalText,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFeatureSettings = TABULAR,
-                    fontWeight = if (isBest) FontWeight.SemiBold else FontWeight.Medium,
-                ),
-                color = if (isBest) c.foreground else c.mutedForeground,
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = c.foreground,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = modifier,
             )
+        }
+        if (inlineTotal) {
+            // 달 이름 바로 뒤에 ›, 오른쪽 끝에 합계
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    name(Modifier.weight(1f, fill = false))
+                    chevron()
+                }
+                Spacer(Modifier.width(4.dp))
+                totalLabel()
+            }
+        } else {
+            // 자리가 모자라면 이름은 한 줄을 다 쓰고, 합계와 › 는 그 아래 줄에
+            name(Modifier)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                totalLabel()
+                chevron()
+            }
         }
         Spacer(Modifier.height(8.dp))
         BoxWithConstraints(Modifier.fillMaxWidth()) {

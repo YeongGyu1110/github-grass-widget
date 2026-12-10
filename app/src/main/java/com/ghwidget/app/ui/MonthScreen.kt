@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -62,6 +64,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import com.ghwidget.app.R
 import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.data.ContributionDay
@@ -77,6 +80,7 @@ import com.ghwidget.app.ui.components.PagePadding
 import com.ghwidget.app.ui.components.TopBar
 import com.ghwidget.app.ui.theme.AppTheme
 import com.ghwidget.app.ui.theme.TABULAR
+import com.ghwidget.app.ui.theme.limitFontScale
 import com.ghwidget.app.widget.Palette
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -102,6 +106,15 @@ private val TODAY_STROKE = 2.dp
 /** 고른 날의 고리: 칸 바깥으로 SELECT_GAP 띄워 그린다 (칸 사이 간격 안에 들어간다) */
 private val SELECT_GAP = 2.dp
 private val SELECT_STROKE = 2.dp
+
+/** 칸 안의 날짜와 기여 수 사이에 남길 틈 */
+private val COUNT_GAP = 2.dp
+
+/** 숫자 글자의 높이 (글자 크기에 대한 비율, 기준선부터 위로) */
+private const val DIGIT_HEIGHT = 0.72f
+
+/** 날짜와 닿지 않게 기여 수를 줄일 때 가장 작게 */
+private const val MIN_COUNT_SCALE = 0.6f
 
 /**
  * 한 달을 크게: 칸마다 날짜와 그날 기여 수, 위에 그달 합계·기여한 날·하루 최고.
@@ -245,11 +258,13 @@ private fun MonthPage(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = PagePadding, vertical = 16.dp),
     ) {
-        Row(Modifier.fillMaxWidth()) {
-            Stat(stringResource(R.string.month_total), stringResource(R.string.month_value_count, look.nf.format(stats.total)), Modifier.weight(1f))
-            Stat(stringResource(R.string.month_active), stringResource(R.string.month_value_days, stats.activeDays), Modifier.weight(1f))
-            Stat(stringResource(R.string.month_best), stringResource(R.string.month_value_count, look.nf.format(stats.bestDay)), Modifier.weight(1f))
-        }
+        MonthStats(
+            listOf(
+                stringResource(R.string.month_total) to stringResource(R.string.month_value_count, look.nf.format(stats.total)),
+                stringResource(R.string.month_active) to stringResource(R.string.month_value_days, stats.activeDays),
+                stringResource(R.string.month_best) to stringResource(R.string.month_value_count, look.nf.format(stats.bestDay)),
+            ),
+        )
         Spacer(Modifier.height(20.dp))
         // 고른 날 한 줄. 아직 고르지 않았어도 자리는 지켜, 고를 때 달력이 밀려 내려가지 않게
         Box(Modifier.fillMaxWidth().heightIn(min = 24.dp), contentAlignment = Alignment.CenterStart) {
@@ -265,7 +280,10 @@ private fun MonthPage(
     }
 }
 
-/** 고른 날 한 줄: "12월 2일 (수) · 27회 기여했어요". 오늘이면 날짜 뒤에 '오늘' */
+/**
+ * 고른 날 한 줄: "12월 2일 (수) · 27회 기여했어요". 오늘이면 날짜 뒤에 '오늘'.
+ * 칸 안 글자는 크기에 한도가 있어 여기서 설정 크기 그대로 읽게 하므로, 넘치면 자르지 않고 줄을 바꾼다
+ */
 @Composable
 private fun SelectedDay(date: LocalDate, day: ContributionDay?, today: LocalDate, nf: NumberFormat) {
     val c = AppTheme.colors
@@ -278,17 +296,54 @@ private fun SelectedDay(date: LocalDate, day: ContributionDay?, today: LocalDate
         "$dateText · $countText",
         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TABULAR),
         color = c.foreground,
-        maxLines = 1,
     )
 }
 
-/** 요약 숫자 하나: 값 아래에 이름 (화면 읽기 프로그램은 이름부터) */
+/** 요약 숫자 사이 */
+private val STAT_GAP = 12.dp
+
+/**
+ * 요약 숫자 셋 (이름 to 값). 셋이 나란히 들어가면 값 아래에 이름을 둔 세 칸으로,
+ * 글자가 커서 한 칸에 들어가지 않으면 "이름 ... 값" 줄 셋으로 (값이 잘리거나 이름끼리 붙어 한 말처럼 읽히지 않게)
+ */
 @Composable
-private fun Stat(label: String, value: String, modifier: Modifier) {
+private fun MonthStats(stats: List<Pair<String, String>>) {
     val c = AppTheme.colors
-    Column(modifier.clearAndSetSemantics { contentDescription = "$label, $value" }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = TABULAR), color = c.foreground, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = c.mutedForeground, maxLines = 1)
+    val valueStyle = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = TABULAR)
+    val labelStyle = MaterialTheme.typography.bodySmall
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val fits = remember(stats, maxWidth, valueStyle, labelStyle, density) {
+            val column = with(density) { ((maxWidth - STAT_GAP * (stats.size - 1)) / stats.size).roundToPx() }
+            stats.all { (label, value) ->
+                measurer.measure(value, valueStyle).size.width <= column && measurer.measure(label, labelStyle).size.width <= column
+            }
+        }
+        if (fits) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(STAT_GAP)) {
+                stats.forEach { (label, value) ->
+                    // 화면 읽기 프로그램은 이름부터
+                    Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = "$label, $value" }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(value, style = valueStyle, color = c.foreground, maxLines = 1)
+                        Text(label, style = labelStyle, color = c.mutedForeground, maxLines = 1)
+                    }
+                }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                stats.forEach { (label, value) ->
+                    Row(
+                        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$label, $value" },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(STAT_GAP),
+                    ) {
+                        Text(label, style = MaterialTheme.typography.bodyMedium, color = c.mutedForeground, modifier = Modifier.weight(1f))
+                        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TABULAR), color = c.foreground)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -299,6 +354,8 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
  */
 private class CellLook(
     val measurer: TextMeasurer,
+    /** 요일 머리글 */
+    val weekday: TextStyle,
     val day: TextStyle,
     val dayToday: TextStyle,
     val count: TextStyle,
@@ -315,13 +372,16 @@ private fun rememberCellLook(): CellLook {
     val c = AppTheme.colors
     val type = MaterialTheme.typography
     val measurer = rememberTextMeasurer(cacheSize = 128)
-    return remember(c, type, measurer) {
-        val day = type.labelSmall.copy(fontFeatureSettings = TABULAR, fontWeight = FontWeight.Medium)
+    // 칸은 화면 폭의 1/7 로 크기가 정해지므로 칸 안 글자는 한도까지만 키운다 (limitFontScale)
+    val density = LocalDensity.current
+    return remember(c, type, measurer, density) {
+        val day = type.labelSmall.copy(fontFeatureSettings = TABULAR, fontWeight = FontWeight.Medium).limitFontScale(density)
         CellLook(
             measurer = measurer,
+            weekday = type.labelSmall.limitFontScale(density),
             day = day,
             dayToday = day.copy(fontWeight = FontWeight.Bold),
-            count = type.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR),
+            count = type.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = TABULAR).limitFontScale(density),
             foreground = c.foreground,
             muted = c.mutedForeground,
             border = c.border,
@@ -353,7 +413,7 @@ private fun MonthGrid(
             for (i in 0..6) {
                 Text(
                     firstDay.plus(i.toLong()).getDisplayName(JTextStyle.SHORT, locale),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = look.weekday,
                     color = look.muted,
                     maxLines = 1,
                     modifier = Modifier.weight(1f).padding(start = CELL_INSET),
@@ -381,6 +441,7 @@ private fun MonthGrid(
  * 하루 칸: 잔디 색 위에 왼쪽 위 날짜, 오른쪽 아래 기여 수. 오늘은 테두리,
  * 아직 오지 않은 날은 1년 달력처럼 테두리만, 기록이 시작되기 전의 날(1년 전 그달 앞부분)은 날짜만 흐리게.
  * 지난 날은 눌러 고를 수 있고, 고른 날은 칸 바깥에 한 칸 띄운 고리 (오늘의 안쪽 테두리와 겹쳐도 구별되게).
+ * 글자가 커서 날짜와 기여 수가 닿으면 기여 수를 줄인다.
  * 글자 컴포저블·자르기·물결 없이 노드 하나에 모두 그린다 (한 달에 31칸이라 새 달을 만들 때의 비용이 크다)
  */
 @Composable
@@ -416,7 +477,31 @@ private fun DayCell(
             }
             .drawWithCache {
                 val dayText = look.measurer.measure("${date.dayOfMonth}", if (isToday) look.dayToday else look.day)
-                val countText = if (count > 0) look.measurer.measure(look.nf.format(count), look.count, softWrap = false, maxLines = 1) else null
+                fun measureCount(scale: Float) = look.measurer.measure(
+                    look.nf.format(count),
+                    if (scale == 1f) look.count else look.count.copy(
+                        fontSize = look.count.fontSize * scale,
+                        lineHeight = if (look.count.lineHeight.isSpecified) look.count.lineHeight * scale else look.count.lineHeight,
+                    ),
+                    softWrap = false, maxLines = 1,
+                )
+                val countText = if (count == 0) null else {
+                    // 날짜(왼쪽 위)와 기여 수(오른쪽 아래)가 가로로도 세로로도 닿으면 기여 수를 줄인다.
+                    // 세로는 글자 상자가 아니라 숫자 모양(기준선과 그 위 숫자 높이)으로 잰다: 상자의 빈 위아래끼리는 겹쳐도 된다
+                    val full = measureCount(1f)
+                    val gap = COUNT_GAP.toPx()
+                    val dayRight = CELL_INSET.toPx() + dayText.size.width
+                    val dayBottom = CELL_INSET_Y.toPx() + dayText.firstBaseline
+                    val countLeft = size.width - CELL_INSET.toPx() - full.size.width
+                    val countBaseline = size.height - CELL_INSET_Y.toPx() - full.size.height + full.firstBaseline
+                    val digitHeight = look.count.fontSize.toPx() * DIGIT_HEIGHT
+                    if (dayRight + gap > countLeft && dayBottom + gap > countBaseline - digitHeight) {
+                        // 날짜 아래로 비키거나 옆으로 비키거나, 덜 줄여도 되는 쪽
+                        val byHeight = (countBaseline - dayBottom - gap) / digitHeight
+                        val byWidth = (size.width - CELL_INSET.toPx() * 2 - dayText.size.width - gap) / full.size.width
+                        measureCount(maxOf(byHeight, byWidth).coerceIn(MIN_COUNT_SCALE, 1f))
+                    } else full
+                }
                 val radius = CornerRadius(size.minDimension * CELL_RADIUS)
                 val ink = readableOn(fill)
                 val dayColor = when {

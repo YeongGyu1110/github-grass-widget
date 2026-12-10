@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -85,6 +87,26 @@ object Radius {
 /** 숫자는 자릿수 폭을 맞춰 바뀌어도 흔들리지 않게 */
 const val TABULAR = "tnum"
 
+/** 크기가 정해진 칸 안의 글자(달력 칸의 날짜·기여 수 등)가 커질 수 있는 한도 */
+const val CELL_TEXT_MAX_SCALE = 1.3f
+
+/**
+ * 글자 크기 설정을 따르되 기본 크기의 maxScale 배까지만 키운다.
+ * 칸은 화면 폭으로 크기가 정해져 글자와 함께 커지지 않으므로, 더 키우면 칸을 넘치거나 서로 겹친다.
+ * 같은 내용은 칸 밖(고른 날 한 줄, 화면 읽기)에서 설정 크기 그대로 읽을 수 있다.
+ * Android 14+ 의 비선형 글자 확대에서도 실제로 그려지는 크기(dp)를 기준으로 비교한다
+ */
+fun TextStyle.limitFontScale(density: Density, maxScale: Float = CELL_TEXT_MAX_SCALE): TextStyle = with(density) {
+    fun cap(size: TextUnit): TextUnit {
+        if (!size.isSp) return size
+        val limit = (size.value * maxScale).dp
+        return if (size.toDp() > limit) limit.toSp() else size
+    }
+    val capped = cap(fontSize)
+    if (capped == fontSize) this@limitFontScale
+    else copy(fontSize = capped, lineHeight = cap(lineHeight))
+}
+
 /** 한국어도 어절 단위로 줄을 바꿔 "권
 한" 처럼 낱말이 갈라지지 않게 (Android 13+) */
 private val paragraph = LineBreak(LineBreak.Strategy.HighQuality, LineBreak.Strictness.Strict, LineBreak.WordBreak.Phrase)
@@ -92,10 +114,11 @@ private val paragraph = LineBreak(LineBreak.Strategy.HighQuality, LineBreak.Stri
 private val typography = Typography().let { t ->
     t.copy(
         headlineMedium = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.4).sp, lineBreak = paragraph),
-        headlineSmall = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp),
-        titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
-        titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp),
-        titleSmall = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+        // 제목도 글자가 커지거나 숫자가 길면 줄이 바뀌므로 본문처럼 어절 단위로 ("기 / 여했어요" 방지)
+        headlineSmall = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, lineBreak = paragraph),
+        titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, lineBreak = paragraph),
+        titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp, lineBreak = paragraph),
+        titleSmall = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, lineBreak = paragraph),
         bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 22.sp, lineBreak = paragraph),
         bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, lineBreak = paragraph),
         bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, lineBreak = paragraph),

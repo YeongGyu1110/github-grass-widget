@@ -135,8 +135,9 @@ fun DashboardScreen(
 /**
  * 잔디 화면: 위는 "지금"(연속 기록, 오늘, 최근 7일, 잔디 알림), 아래는 "1년"(달마다 작은 달력).
  * 이 앱의 일은 위젯과 연속 기록 알림이라, 열자마자 오늘 칸을 채웠는지부터 보이게 한다.
- * 위젯 자리(아직 없으면 추가 버튼, 있으면 위젯마다 설정 줄)는 두 덩어리 사이에:
- * 처음 쓰는 사람에게 보이되 연속 기록을 밀어내지 않게
+ * 위젯 자리는 놓았는지에 따라 다르다:
+ * - 아직 없으면 '위젯 추가' 버튼을 두 덩어리 사이에: 처음 쓰는 사람에게 보이되 연속 기록을 밀어내지 않게
+ * - 놓았으면 위젯마다 설정 줄을 맨 아래에: 가끔 여는 설정이 "지금"과 "1년" 사이를 가르지 않게
  */
 @Composable
 private fun Dashboard(
@@ -170,10 +171,16 @@ private fun Dashboard(
             )
             ReminderRow(state, todayEmpty = (data.byDate[today]?.count ?: 0) == 0, onClick = onOpenReminder)
         }
-        Spacer(Modifier.height(28.dp))
-        widgets()
+        if (state.widgets.isEmpty()) {
+            Spacer(Modifier.height(28.dp))
+            widgets()
+        }
         Spacer(Modifier.height(44.dp))
         YearSection(data, levels, today, monthLink)
+        if (state.widgets.isNotEmpty()) {
+            Spacer(Modifier.height(44.dp))
+            widgets()
+        }
     }
 }
 

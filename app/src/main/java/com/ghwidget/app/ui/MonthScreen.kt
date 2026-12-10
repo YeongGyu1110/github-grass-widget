@@ -406,6 +406,8 @@ private fun MonthGrid(
     val firstDay = remember { WeekFields.of(locale).firstDayOfWeek }
     val offset = (month.atDay(1).dayOfWeek.value - firstDay.value + 7) % 7
     val weeks = (offset + month.lengthOfMonth() + 6) / 7
+    // 이 달에서 오늘이 아닌 날을 고르고 있으면 오늘 테두리를 흐리게: 눈에 띄는 테두리는 고른 날 하나만
+    val dimToday = selected != null && selected != today && YearMonth.from(selected) == month
 
     Column(verticalArrangement = Arrangement.spacedBy(GRID_GAP)) {
         // 칸마다 요일까지 읽어 주므로 머리글은 화면 읽기에서 뺀다
@@ -427,7 +429,12 @@ private fun MonthGrid(
                     val cell = Modifier.weight(1f).aspectRatio(1f)
                     if (d in 1..month.lengthOfMonth()) {
                         val date = month.atDay(d)
-                        DayCell(date, data.byDate[date], levels, today, data.firstDate, date == selected, onSelect, look, cell)
+                        // 오늘 칸에만 넘긴다: 고른 날이 바뀌어도 나머지 칸은 다시 그리지 않게
+                        DayCell(
+                            date, data.byDate[date], levels, today, data.firstDate, date == selected,
+                            dimToday = dimToday && date == today,
+                            onSelect, look, cell,
+                        )
                     } else {
                         Spacer(cell)
                     }
@@ -441,6 +448,7 @@ private fun MonthGrid(
  * 하루 칸: 잔디 색 위에 왼쪽 위 날짜, 오른쪽 아래 기여 수. 오늘은 테두리,
  * 아직 오지 않은 날은 1년 달력처럼 테두리만, 기록이 시작되기 전의 날(1년 전 그달 앞부분)은 날짜만 흐리게.
  * 지난 날은 눌러 고를 수 있고, 고른 날은 칸 바깥에 한 칸 띄운 고리 (오늘의 안쪽 테두리와 겹쳐도 구별되게).
+ * 고리와 오늘 테두리는 같은 글자색이라, 오늘이 아닌 날을 고르는 동안은 오늘 테두리를 흐린 글자색으로 (dimToday).
  * 글자가 커서 날짜와 기여 수가 닿으면 기여 수를 줄인다.
  * 글자 컴포저블·자르기·물결 없이 노드 하나에 모두 그린다 (한 달에 31칸이라 새 달을 만들 때의 비용이 크다)
  */
@@ -452,6 +460,8 @@ private fun DayCell(
     today: LocalDate,
     firstDate: LocalDate?,
     isSelected: Boolean,
+    /** 오늘 칸인데 다른 날을 고르고 있음: 테두리를 흐리게 */
+    dimToday: Boolean,
     onSelect: (LocalDate) -> Unit,
     look: CellLook,
     modifier: Modifier,
@@ -522,7 +532,7 @@ private fun DayCell(
                     if (isToday) {
                         val w = TODAY_STROKE.toPx()
                         drawRoundRect(
-                            look.foreground,
+                            if (dimToday) look.muted else look.foreground,
                             topLeft = Offset(w / 2, w / 2),
                             size = Size(size.width - w, size.height - w),
                             cornerRadius = CornerRadius(radius.x - w / 2),

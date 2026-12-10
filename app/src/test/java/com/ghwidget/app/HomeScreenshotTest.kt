@@ -167,6 +167,13 @@ class HomeScreenshotTest {
     @Test fun widgetSettingsDark() = shootWidgetSettings("widget_settings_dark", true,
         WidgetStyle(palette = PaletteId.BLUE, bgOpacity = 70))
 
+    /** 미리보기 바탕: 배경을 다 비운 위젯도 칸과 글자가 보이고, 앱과 다른 테마의 위젯도 테두리가 보인다 */
+    @Test fun widgetSettingsTransparentDark() = shootWidgetSettings("widget_settings_transparent_dark", true,
+        WidgetStyle(bgOpacity = 0))
+
+    @Test fun widgetSettingsDarkWidgetLight() = shootWidgetSettings("widget_settings_dark_widget_light", false,
+        WidgetStyle(theme = ThemeMode.DARK))
+
     /** 작은 위젯(2x1)은 실제 크기 그대로, 큰 위젯(4x4)은 미리보기 높이에 맞춰 줄인다 */
     @Test fun widgetSettingsSmall() = shootWidgetSettings("widget_settings_2x1", false, widthDp = 170f, heightDp = 80f)
 

@@ -1,8 +1,6 @@
 package com.ghwidget.app.ui
 
-import android.app.WallpaperManager
 import android.content.Context
-import android.os.Build
 import android.text.format.DateUtils
 import androidx.annotation.PluralsRes
 import androidx.compose.foundation.background
@@ -98,32 +96,23 @@ fun Avatar(login: String?, image: ImageBitmap? = null, size: Dp = 40.dp) {
 }
 
 /**
- * 위젯 미리보기의 바탕: 홈 화면 배경화면의 대표 색으로 그린 그러데이션.
- * 위젯은 배경화면 위에 놓이므로 앱 화면 색 위에 그리면 실제와 다르게 보인다. 다크 모드의 빈 칸(#161B22)은
- * 앱의 면 색(#151B23)과 거의 같아 구멍처럼 사라지고, 배경 불투명도를 낮췄을 때 무엇이 비치는지도 알 수 없다.
- * 배경화면 색은 권한 없이 읽을 수 있다(Android 8.1+). 알 수 없으면(움직이는 배경화면 등) 중간 밝기의 회색
+ * 위젯 미리보기의 바탕: 홈 화면의 배경화면 자리를 대신하는 중간 톤의 회색 그러데이션 (앱 테마에 맞춰).
+ * 위젯 바탕(다크 #0D1117, 라이트 #FFFFFF)이 앱 화면 색과 같아 그 위에 바로 그리면 위젯 테두리가 사라지고,
+ * 다크 모드의 빈 칸(#161B22)도 앱의 면 색(#151B23)에 묻히며, 배경 불투명도를 낮춰도 무엇이 비치는지 알 수 없다.
+ * 실제 배경화면 색을 가져오면 배경화면에 따라 앱과 너무 어울리지 않아, 라이트·다크 위젯 어느 쪽과도
+ * 구별되는 차분한 회색을 쓴다. 위에서 왼쪽이 조금 밝아 평평한 카드 면이 아니라 뒤에 깔린 바탕으로 보이게
  */
 @Composable
 fun rememberHomeBackdrop(): Brush {
-    val context = LocalContext.current
-    return remember(context) { Brush.linearGradient(wallpaperColors(context)) }
+    val dark = AppTheme.colors.isDark
+    return remember(dark) { Brush.linearGradient(if (dark) DARK_BACKDROP else LIGHT_BACKDROP) }
 }
 
-private fun wallpaperColors(context: Context): List<Color> {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-        val colors = runCatching {
-            WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
-        }.getOrNull()
-        if (colors != null) {
-            val primary = Color(colors.primaryColor.toArgb())
-            return listOf(primary, colors.secondaryColor?.let { Color(it.toArgb()) } ?: primary)
-        }
-    }
-    return listOf(Color(0xFF8C959F), Color(0xFF424A53))
-}
+private val DARK_BACKDROP = listOf(Color(0xFF373E47), Color(0xFF262C34))
+private val LIGHT_BACKDROP = listOf(Color(0xFFC9D1D9), Color(0xFFAEB7C0))
 
 /**
- * 위젯 미리보기. 실제 위젯과 같은 GraphRenderer 로 그린 그림을 배경화면 색 위에 올린다 (rememberHomeBackdrop).
+ * 위젯 미리보기. 실제 위젯과 같은 GraphRenderer 로 그린 그림을 홈 화면 바탕 위에 올린다 (rememberHomeBackdrop).
  * 위젯 크기(dp) 그대로 보여주되, 자리가 모자라면 비율을 지킨 채 줄인다.
  */
 @Composable

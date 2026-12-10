@@ -447,8 +447,9 @@ private fun MonthGrid(
 /**
  * 하루 칸: 잔디 색 위에 왼쪽 위 날짜, 오른쪽 아래 기여 수. 오늘은 테두리,
  * 아직 오지 않은 날은 1년 달력처럼 테두리만, 기록이 시작되기 전의 날(1년 전 그달 앞부분)은 날짜만 흐리게.
- * 지난 날은 눌러 고를 수 있고, 고른 날은 칸 바깥에 한 칸 띄운 고리 (오늘의 안쪽 테두리와 겹쳐도 구별되게).
- * 고리와 오늘 테두리는 같은 글자색이라, 오늘이 아닌 날을 고르는 동안은 오늘 테두리를 흐린 글자색으로 (dimToday).
+ * 지난 날은 눌러 고를 수 있고, 고른 날은 칸 바깥에 한 칸 띄운 고리.
+ * 눈에 띄는 테두리는 늘 하나만: 오늘을 고르면 고리만 (안쪽 오늘 테두리와 두 겹이 되지 않게. 오늘인 것은
+ * 굵은 날짜와 고른 날 한 줄의 '오늘'로 보인다), 오늘이 아닌 날을 고르는 동안은 오늘 테두리를 흐린 글자색으로 (dimToday).
  * 글자가 커서 날짜와 기여 수가 닿으면 기여 수를 줄인다.
  * 글자 컴포저블·자르기·물결 없이 노드 하나에 모두 그린다 (한 달에 31칸이라 새 달을 만들 때의 비용이 크다)
  */
@@ -529,7 +530,7 @@ private fun DayCell(
                         future -> drawCellOutline(look.border, Offset.Zero, size, radius)
                         else -> drawRoundRect(fill, cornerRadius = radius)
                     }
-                    if (isToday) {
+                    if (isToday && !isSelected) {
                         val w = TODAY_STROKE.toPx()
                         drawRoundRect(
                             if (dimToday) look.muted else look.foreground,

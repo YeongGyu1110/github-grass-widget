@@ -309,4 +309,25 @@ class HomeScreenshotTest {
 
     @Test @Config(qualifiers = "en-w400dp-h1700dp-xhdpi")
     fun monthLastEnglish() = shootMonth("en_month_last_light", false, YearMonth.now().minusMonths(1))
+
+    /**
+     * 최근 7일 칸을 눌러 그날이 골라진 한 달 화면을 연다 (back: 며칠 전, 0이면 오늘).
+     * 눈에 띄는 테두리는 늘 하나: 오늘을 고르면 고리만, 다른 날을 고르면 오늘 테두리는 흐리게
+     */
+    private fun shootMonthFromWeek(name: String, dark: Boolean, back: Long) {
+        compose.setContent {
+            AppScreen(dark) { MainScreen(signedIn, HomeActions()) }
+        }
+        val date = LocalDate.now().minusDays(back)
+        val label = if (back == 0L) compose.activity.getString(R.string.today)
+        else date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())
+        compose.onNode(SemanticsMatcher("week $label") {
+            it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.startsWith("$label,") == true
+        }).performClick()
+        capture(name)
+    }
+
+    @Test fun monthTodaySelectedDark() = shootMonthFromWeek("month_today_selected_dark", true, 0)
+
+    @Test fun monthOtherDaySelectedDark() = shootMonthFromWeek("month_other_selected_dark", true, 1)
 }

@@ -43,6 +43,7 @@ import com.ghwidget.app.ui.SettingsContent
 import com.ghwidget.app.ui.components.PagePadding
 import com.ghwidget.app.ui.WidgetSettingsScreen
 import com.ghwidget.app.ui.theme.AppTheme
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -170,6 +171,36 @@ class HomeScreenshotTest {
     @Test fun widgetSettingsSmall() = shootWidgetSettings("widget_settings_2x1", false, widthDp = 170f, heightDp = 80f)
 
     @Test fun widgetSettingsTall() = shootWidgetSettings("widget_settings_4x4", false, widthDp = 340f, heightDp = 340f)
+
+    private fun showWidgetSettings(changed: Boolean, onCancel: () -> Unit) = compose.setContent {
+        AppTheme(darkTheme = false) { WidgetSettingsScreen(WidgetStyle(), sampleData(), 340f, 160f, {}, {}, onCancel, changed = changed) }
+    }
+
+    /** 바꾼 게 있으면 뒤로 나갈 때(휴대폰의 뒤로 가기든 왼쪽 위 버튼이든) 한 번 묻고, '버리기'를 눌러야 닫는다 */
+    @Test fun widgetSettingsAsksBeforeDiscarding() {
+        var cancelled = false
+        showWidgetSettings(changed = true) { cancelled = true }
+        val title = compose.activity.getString(R.string.discard_changes_title)
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText(title).assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.keep_editing)).performClick()
+        compose.onNodeWithText(title).assertDoesNotExist()
+        assertFalse(cancelled)
+
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.back)).performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.discard)).performClick()
+        assertTrue(cancelled)
+    }
+
+    /** 바꾼 게 없으면 묻지 않고 바로 닫는다 */
+    @Test fun widgetSettingsLeavesWithoutAskingWhenUnchanged() {
+        var cancelled = false
+        showWidgetSettings(changed = false) { cancelled = true }
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.back)).performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.discard_changes_title)).assertDoesNotExist()
+        assertTrue(cancelled)
+    }
 
     /** 설정 시트 (톱니바퀴): 계정과 버전 */
     @Test fun settingsSheetLight() = shootSheet("settings_light", false) { SettingsContent(signedIn, HomeActions()) }

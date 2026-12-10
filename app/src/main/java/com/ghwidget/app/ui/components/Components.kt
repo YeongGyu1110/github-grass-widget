@@ -27,6 +27,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -307,6 +308,32 @@ fun Alert(title: String, message: String, modifier: Modifier = Modifier) {
             Text(message, style = MaterialTheme.typography.bodySmall, color = c.foreground)
         }
     }
+}
+
+/**
+ * 되돌릴 수 없는 일을 하기 전에 한 번 묻는 창: 제목 + 설명, 오른쪽에 하는 버튼, 왼쪽에 그만두는 버튼.
+ * destructive 면 하는 버튼이 빨강 (로그아웃, 바꾼 것 버리기)
+ */
+@Composable
+fun ConfirmDialog(
+    title: String,
+    body: String,
+    confirm: String,
+    onConfirm: () -> Unit,
+    dismiss: String,
+    onDismiss: () -> Unit,
+    destructive: Boolean = false,
+) {
+    val c = AppTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.background,
+        shape = Radius.card,
+        title = { Text(title, style = MaterialTheme.typography.titleMedium, color = c.foreground) },
+        text = { Text(body, style = MaterialTheme.typography.bodyMedium, color = c.mutedForeground) },
+        confirmButton = { AppButton(confirm, onConfirm, destructive = destructive) },
+        dismissButton = { AppButton(dismiss, onDismiss, variant = ButtonVariant.Ghost) },
+    )
 }
 
 // ------------------------------------------------------------------ 페이지 구조

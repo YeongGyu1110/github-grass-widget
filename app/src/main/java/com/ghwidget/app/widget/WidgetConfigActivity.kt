@@ -10,6 +10,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -26,7 +27,7 @@ import com.ghwidget.app.ui.theme.matchSystemBars
  * 위젯 설정: 홈 화면에서 위젯을 길게 누르고 '설정' (Android 12+),
  * Android 11 이하에서는 위젯을 놓을 때 한 번 열린다.
  * 고른 위젯 하나의 모양만 바꾼다. 바꾸는 동안에는 미리보기에만 보이고,
- * '완료'를 눌러야 저장해 그 위젯에 반영한다. 뒤로 나가면 바꾼 것은 버린다 (취소).
+ * '완료'를 눌러야 저장해 그 위젯에 반영한다. 뒤로 나가면 바꾼 것은 버린다 (취소. 바꾼 게 있으면 한 번 묻는다).
  */
 class WidgetConfigActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,6 +56,8 @@ class WidgetConfigActivity : ComponentActivity() {
             LaunchedEffect(dark) { matchSystemBars(dark) }
             // 고르는 중인 모양 (화면을 돌리거나 다크 모드가 바뀌어도 유지)
             var style by rememberSaveable(stateSaver = WidgetStyleSaver) { mutableStateOf(store.widgetStyle(id)) }
+            // 저장된 모양. 이것과 다르면 뒤로 나갈 때 버릴지 묻는다
+            val saved = remember { store.widgetStyle(id) }
             AppTheme(darkTheme = dark) {
                 WidgetSettingsScreen(
                     style = style,
@@ -68,6 +71,7 @@ class WidgetConfigActivity : ComponentActivity() {
                         finish()
                     },
                     onCancel = ::finish,
+                    changed = style != saved,
                 )
             }
         }

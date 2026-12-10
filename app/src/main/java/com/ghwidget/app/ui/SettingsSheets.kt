@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -31,13 +30,13 @@ import com.ghwidget.app.ui.components.AppButton
 import com.ghwidget.app.ui.components.AppDivider
 import com.ghwidget.app.ui.components.AppIcons
 import com.ghwidget.app.ui.components.ButtonVariant
+import com.ghwidget.app.ui.components.ConfirmDialog
 import com.ghwidget.app.ui.components.FieldLabel
 import com.ghwidget.app.ui.components.ListGroup
 import com.ghwidget.app.ui.components.ListRow
 import com.ghwidget.app.ui.components.PagePadding
 import com.ghwidget.app.ui.components.SegmentedControl
 import com.ghwidget.app.ui.theme.AppTheme
-import com.ghwidget.app.ui.theme.Radius
 import java.time.format.DateTimeFormatter
 import java.time.Instant
 import java.time.LocalDate
@@ -113,24 +112,14 @@ fun SettingsContent(state: HomeState, actions: HomeActions) {
     )
 
     if (confirmSignOut) {
-        AlertDialog(
-            onDismissRequest = { confirmSignOut = false },
-            containerColor = c.background,
-            shape = Radius.card,
-            title = { Text(stringResource(R.string.sign_out_confirm_title), style = MaterialTheme.typography.titleMedium, color = c.foreground) },
-            text = {
-                Text(
-                    stringResource(R.string.sign_out_confirm_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = c.mutedForeground,
-                )
-            },
-            confirmButton = {
-                AppButton(stringResource(R.string.sign_out), { confirmSignOut = false; actions.onSignOut() }, destructive = true)
-            },
-            dismissButton = {
-                AppButton(stringResource(R.string.cancel), { confirmSignOut = false }, variant = ButtonVariant.Ghost)
-            },
+        ConfirmDialog(
+            title = stringResource(R.string.sign_out_confirm_title),
+            body = stringResource(R.string.sign_out_confirm_body),
+            confirm = stringResource(R.string.sign_out),
+            onConfirm = { confirmSignOut = false; actions.onSignOut() },
+            dismiss = stringResource(R.string.cancel),
+            onDismiss = { confirmSignOut = false },
+            destructive = true,
         )
     }
 }

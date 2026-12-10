@@ -110,6 +110,11 @@
     <!-- %1$s: color name, %2$s: theme name (e.g. Green · System theme) -->
     <string name="widget_row_style">%1$s · %2$s theme</string>
     <string name="widget_settings_title">Widget settings</string>
+    <!-- Leaving widget settings with changes that were not saved with Done -->
+    <string name="discard_changes_title">Discard changes?</string>
+    <string name="discard_changes_body">If you leave without tapping Done, the widget stays as it was.</string>
+    <string name="discard">Discard</string>
+    <string name="keep_editing">Keep editing</string>
     <string name="display_title">Show</string>
     <string name="display_header">Summary line</string>
     <string name="display_header_desc">Account name, contributions in the last year, streak</string>

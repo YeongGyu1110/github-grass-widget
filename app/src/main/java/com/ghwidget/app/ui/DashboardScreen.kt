@@ -355,7 +355,10 @@ private fun HomeWidgets(
     }
 }
 
-/** 홈 화면에 놓인 위젯의 작은 그림: 실제 위젯과 같은 GraphRenderer 로, 그 위젯의 크기·모양 그대로 줄여서 */
+/**
+ * 홈 화면에 놓인 위젯의 작은 그림: 실제 위젯과 같은 GraphRenderer 로, 그 위젯의 크기·모양 그대로 줄여서.
+ * 바탕은 위젯 설정의 미리보기처럼 배경화면 색
+ */
 @Composable
 private fun WidgetThumb(widget: PlacedWidget, data: ContributionData?) {
     val c = AppTheme.colors
@@ -377,7 +380,7 @@ private fun WidgetThumb(widget: PlacedWidget, data: ContributionData?) {
         Modifier
             .size(width = 72.dp, height = 44.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(c.surface)
+            .background(rememberHomeBackdrop())
             .border(1.dp, c.border, RoundedCornerShape(8.dp)),
         contentAlignment = Alignment.Center,
     ) {

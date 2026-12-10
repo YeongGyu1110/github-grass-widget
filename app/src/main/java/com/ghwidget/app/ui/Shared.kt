@@ -1,6 +1,8 @@
 package com.ghwidget.app.ui
 
+import android.app.WallpaperManager
 import android.content.Context
+import android.os.Build
 import android.text.format.DateUtils
 import androidx.annotation.PluralsRes
 import androidx.compose.foundation.background
@@ -30,6 +32,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -95,7 +98,32 @@ fun Avatar(login: String?, image: ImageBitmap? = null, size: Dp = 40.dp) {
 }
 
 /**
- * 위젯 미리보기. 실제 위젯과 같은 GraphRenderer 로 그린 그림을 한 단계 들어간 면 위에 올린다.
+ * 위젯 미리보기의 바탕: 홈 화면 배경화면의 대표 색으로 그린 그러데이션.
+ * 위젯은 배경화면 위에 놓이므로 앱 화면 색 위에 그리면 실제와 다르게 보인다. 다크 모드의 빈 칸(#161B22)은
+ * 앱의 면 색(#151B23)과 거의 같아 구멍처럼 사라지고, 배경 불투명도를 낮췄을 때 무엇이 비치는지도 알 수 없다.
+ * 배경화면 색은 권한 없이 읽을 수 있다(Android 8.1+). 알 수 없으면(움직이는 배경화면 등) 중간 밝기의 회색
+ */
+@Composable
+fun rememberHomeBackdrop(): Brush {
+    val context = LocalContext.current
+    return remember(context) { Brush.linearGradient(wallpaperColors(context)) }
+}
+
+private fun wallpaperColors(context: Context): List<Color> {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        val colors = runCatching {
+            WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM)
+        }.getOrNull()
+        if (colors != null) {
+            val primary = Color(colors.primaryColor.toArgb())
+            return listOf(primary, colors.secondaryColor?.let { Color(it.toArgb()) } ?: primary)
+        }
+    }
+    return listOf(Color(0xFF8C959F), Color(0xFF424A53))
+}
+
+/**
+ * 위젯 미리보기. 실제 위젯과 같은 GraphRenderer 로 그린 그림을 배경화면 색 위에 올린다 (rememberHomeBackdrop).
  * 위젯 크기(dp) 그대로 보여주되, 자리가 모자라면 비율을 지킨 채 줄인다.
  */
 @Composable
@@ -121,7 +149,7 @@ fun WidgetStage(
         Modifier
             .fillMaxWidth()
             .clip(Radius.card)
-            .background(c.surface)
+            .background(rememberHomeBackdrop())
             .border(1.dp, c.border, Radius.card)
             .padding(20.dp),
         contentAlignment = Alignment.Center,

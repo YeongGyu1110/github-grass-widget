@@ -3,8 +3,10 @@ package com.ghwidget.app.ui
 import androidx.compose.ui.graphics.ImageBitmap
 import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.data.GitHubAuth
+import com.ghwidget.app.data.MonthActivity
 import com.ghwidget.app.data.Settings
 import com.ghwidget.app.data.WidgetStyle
+import java.time.YearMonth
 
 sealed interface Account {
     data object SignedOut : Account
@@ -37,6 +39,8 @@ data class HomeState(
     val notificationsAllowed: Boolean = true,
     /** 화면으로 돌아온 시각. 바뀌면 "N분 전" 같은 표시를 새로 계산한다 */
     val resumedAt: Long = 0L,
+    /** 한 달 화면의 '한 일': 달마다 받아 온 것 (한 달 화면에서 본 달만) */
+    val activity: Map<YearMonth, ActivityState> = emptyMap(),
 )
 
 class HomeActions(
@@ -53,7 +57,15 @@ class HomeActions(
     /** 잔디 알림 켜기/끄기 (켤 때 알림 권한 요청) */
     val onReminderToggle: (Boolean) -> Unit = {},
     val onOpenNotificationSettings: () -> Unit = {},
+    /**
+     * 한 달 화면에서 그 달을 볼 때: 그 달의 '한 일'을 받아 온다 (받아 둔 것이 아직 맞으면 그대로).
+     * retry 면 받아 둔 것과 상관없이 다시 (실패 뒤 '다시 시도')
+     */
+    val onLoadActivity: (month: YearMonth, retry: Boolean) -> Unit = { _, _ -> },
 )
+
+/** 한 달의 '한 일': 받아 둔 내용(없으면 null), 받는 중인지, 마지막으로 받다가 실패한 이유 */
+data class ActivityState(val activity: MonthActivity? = null, val loading: Boolean = false, val error: String? = null)
 
 /** 홈 화면에 놓인 위젯 하나: 런처가 알려준 크기(dp)와 그 위젯의 모양 */
 data class PlacedWidget(val id: Int, val style: WidgetStyle, val widthDp: Float, val heightDp: Float)

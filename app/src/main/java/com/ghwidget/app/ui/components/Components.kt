@@ -407,6 +407,13 @@ fun ListRow(
     onCheckedChange: ((Boolean) -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    /** 제목·설명 아래에 덧붙이는 것 (비율 막대 등) */
+    below: (@Composable () -> Unit)? = null,
+    /**
+     * 앞 아이콘과 값을 가운데가 아니라 제목 첫 줄에 맞춘다.
+     * 제목이 여러 줄로 바뀌거나 아래에 무엇이 붙는 줄에서 아이콘이 첫 줄 옆에 서게 (GitHub 목록처럼)
+     */
+    alignTop: Boolean = false,
 ) {
     val c = AppTheme.colors
     Row(
@@ -423,7 +430,7 @@ fun ListRow(
             )
             .heightIn(min = 56.dp)
             .padding(horizontal = PagePadding, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = if (alignTop) Alignment.Top else Alignment.CenterVertically,
     ) {
         if (leading != null) {
             leading()
@@ -432,10 +439,17 @@ fun ListRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = if (destructive) c.destructive else c.foreground)
             if (description != null) Text(description, style = MaterialTheme.typography.bodySmall, color = descriptionColor ?: c.mutedForeground)
+            below?.invoke()
         }
         if (value != null) {
             Spacer(Modifier.width(12.dp))
-            Text(value, style = MaterialTheme.typography.bodyMedium, color = c.mutedForeground)
+            // 제목(줄 높이 22)과 값(20)의 글자가 같은 높이에 서게
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.mutedForeground,
+                modifier = if (alignTop) Modifier.padding(top = 1.dp) else Modifier,
+            )
         }
         if (trailing != null) {
             Spacer(Modifier.width(12.dp))

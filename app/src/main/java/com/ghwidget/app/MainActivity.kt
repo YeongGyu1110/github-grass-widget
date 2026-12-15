@@ -41,14 +41,17 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.ghwidget.app.data.ActivityApi
 import com.ghwidget.app.data.DiagLog
 import com.ghwidget.app.data.GitHubAuth
 import com.ghwidget.app.data.Settings
 import com.ghwidget.app.data.Store
 import com.ghwidget.app.data.TokenManager
 import com.ghwidget.app.data.friendlyError
+import com.ghwidget.app.data.monthCounts
 import com.ghwidget.app.reminder.Reminders
 import com.ghwidget.app.ui.Account
+import com.ghwidget.app.ui.ActivityState
 import com.ghwidget.app.ui.HomeActions
 import com.ghwidget.app.ui.MainScreen
 import com.ghwidget.app.ui.HomeState
@@ -64,6 +67,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.YearMonth
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -183,6 +187,37 @@ private fun MainRoute(activity: ComponentActivity) {
         pending = null
     }
 
+    // 한 달 화면의 '한 일': 달마다 받아 온 것. 계정이 바뀌면 비운다
+    var monthActivity by remember(login) { mutableStateOf<Map<YearMonth, ActivityState>>(emptyMap()) }
+
+    /**
+     * 그 달의 '한 일'을 보여줄 수 있게 한다. 받아 둔 것(화면에 들고 있거나 파일에 저장된 것)이
+     * 받은 뒤로 잔디 달력이 그대로이고 그사이 동기화도 없었으면 그대로 쓰고, 아니면 받아 둔 것을 보여주며 새로 받는다.
+     * 그래서 '한 일'은 잔디 달력만큼 새롭다 (동기화하거나 당겨서 새로고침하면 다음에 볼 때 다시 받는다)
+     */
+    fun loadActivity(month: YearMonth, retry: Boolean) {
+        val calendar = data ?: return
+        val current = monthActivity[month]
+        if (current?.loading == true) return
+        val known = current?.activity ?: store.cachedActivity(month)
+        val upToDate = known != null && known.matches(calendar) && known.fetchedAt >= calendar.fetchedAt
+        if (upToDate && !retry) {
+            if (current?.activity !== known) monthActivity = monthActivity + (month to ActivityState(known))
+            return
+        }
+        monthActivity = monthActivity + (month to ActivityState(known, loading = true))
+        val counts = calendar.monthCounts(month)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { ActivityApi.fetch(ctx, store, month, counts).also(store::saveActivity) }
+            }
+            result.exceptionOrNull()?.let { DiagLog.log(ctx, "$month 한 일 받기 실패: ${it.javaClass.simpleName}: ${it.message}") }
+            monthActivity = monthActivity + (
+                month to result.fold({ ActivityState(it) }, { ActivityState(known, error = friendlyError(ctx, it)) })
+                )
+        }
+    }
+
     /** 설정은 잔디 알림뿐: 바뀌면 다시 예약 */
     fun applySettings(new: Settings) {
         val old = settings
@@ -266,6 +301,7 @@ private fun MainRoute(activity: ComponentActivity) {
                 )
             }
         },
+        onLoadActivity = ::loadActivity,
     )
 
     // 진행 중인 로그인이 있으면 승인될 때까지 interval 초마다 확인한다
@@ -365,6 +401,7 @@ private fun MainRoute(activity: ComponentActivity) {
                 widgets = remember(resumedAt) { placedWidgets(ctx, widgetManager, store) },
                 versionName = versionName,
                 avatar = avatar,
+                activity = monthActivity,
             ),
             actions = actions,
         )

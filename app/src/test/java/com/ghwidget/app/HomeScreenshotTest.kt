@@ -14,7 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.semantics.getOrNull
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -25,13 +28,20 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.core.view.drawToBitmap
+import com.ghwidget.app.data.ActivityItem
+import com.ghwidget.app.data.CommitDay
 import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.data.ContributionDay
 import com.ghwidget.app.data.GitHubAuth
+import com.ghwidget.app.data.ItemState
+import com.ghwidget.app.data.MonthActivity
 import com.ghwidget.app.data.PaletteId
+import com.ghwidget.app.data.Repo
 import com.ghwidget.app.data.Settings
 import com.ghwidget.app.data.ThemeMode
 import com.ghwidget.app.data.WidgetStyle
+import com.ghwidget.app.data.monthCounts
+import com.ghwidget.app.ui.ActivityState
 import com.ghwidget.app.ui.Account
 import com.ghwidget.app.ui.HomeActions
 import com.ghwidget.app.ui.MainScreen
@@ -314,9 +324,11 @@ class HomeScreenshotTest {
      * 최근 7일 칸을 눌러 그날이 골라진 한 달 화면을 연다 (back: 며칠 전, 0이면 오늘).
      * 눈에 띄는 테두리는 늘 하나: 오늘을 고르면 고리만, 다른 날을 고르면 오늘 테두리는 흐리게
      */
-    private fun shootMonthFromWeek(name: String, dark: Boolean, back: Long) {
+    private fun shootMonthFromWeek(
+        name: String, dark: Boolean, back: Long, state: HomeState = signedIn, then: () -> Unit = {},
+    ) {
         compose.setContent {
-            AppScreen(dark) { MainScreen(signedIn, HomeActions()) }
+            AppScreen(dark) { MainScreen(state, HomeActions()) }
         }
         val date = LocalDate.now().minusDays(back)
         val label = if (back == 0L) compose.activity.getString(R.string.today)
@@ -324,10 +336,72 @@ class HomeScreenshotTest {
         compose.onNode(SemanticsMatcher("week $label") {
             it.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.startsWith("$label,") == true
         }).performClick()
+        then()
         capture(name)
     }
 
     @Test fun monthTodaySelectedDark() = shootMonthFromWeek("month_today_selected_dark", true, 0)
 
     @Test fun monthOtherDaySelectedDark() = shootMonthFromWeek("month_other_selected_dark", true, 1)
+
+    /**
+     * 한 달 화면에 그 달의 한 일을 받아 둔 상태. 어제(9회): 저장소 셋에 커밋 5, PR 2, 이슈 1, 비공개 저장소 1.
+     * activity 를 주면 그 상태로 바꿔 넣는다 (받는 중, 받지 못함)
+     */
+    private fun withActivity(activity: ((MonthActivity) -> ActivityState)? = null): HomeState {
+        val day = LocalDate.now().minusDays(1)
+        val month = YearMonth.from(day)
+        val data = sampleData().let { d -> d.copy(days = d.days.map { if (it.date == day) it.copy(count = 9, level = 3) else it }) }
+        fun at(hour: Int) = day.atTime(hour, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        fun repo(name: String) = Repo(name, "https://github.com/$name")
+        val hello = repo("octocat/hello-world")
+        val docs = repo("github/docs")
+        val a = MonthActivity(
+            login = "octocat",
+            month = month,
+            commits = listOf(CommitDay(day, hello, 3), CommitDay(day, repo("octocat/spoon-knife"), 1), CommitDay(day, docs, 1)),
+            pullRequests = listOf(
+                ActivityItem(day, at(15), hello, 42, "휴대폰이 깨어날 때 위젯을 새로 고친다", ItemState.MERGED, "${hello.url}/pull/42"),
+                ActivityItem(day, at(11), hello, 41, "다크 모드에서 달력 테두리 색을 맞춘다", ItemState.OPEN, "${hello.url}/pull/41"),
+            ),
+            issues = listOf(ActivityItem(day, at(9), docs, 1234, "기여 안내 문서의 링크가 깨졌어요", ItemState.CLOSED, "${docs.url}/issues/1234")),
+            reviews = emptyList(),
+            repositories = emptyList(),
+            restricted = 2,
+            calendar = data.monthCounts(month),
+            fetchedAt = System.currentTimeMillis(),
+        )
+        return signedIn.copy(data = data, activity = mapOf(month to (activity?.invoke(a) ?: ActivityState(a))))
+    }
+
+    /** 어제를 고르면 달력 아래에 그날 한 일 */
+    @Test fun monthActivityDayLight() = shootMonthFromWeek("month_activity_day_light", false, 1, withActivity())
+
+    @Test fun monthActivityDayDark() = shootMonthFromWeek("month_activity_day_dark", true, 1, withActivity())
+
+    /** 고른 날을 한 번 더 누르면 그 달 전체의 한 일 (저장소마다 한 줄) */
+    @Test fun monthActivityMonthLight() = shootMonthFromWeek("month_activity_month_light", false, 1, withActivity()) {
+        compose.onNode(isSelected() and hasClickAction()).performClick()
+    }
+
+    @Test fun monthActivityMonthDark() = shootMonthFromWeek("month_activity_month_dark", true, 1, withActivity()) {
+        compose.onNode(isSelected() and hasClickAction()).performClick()
+    }
+
+    /** 휴대폰 크기 화면에서 목록 끝까지 내리면 달력이 고른 날의 주 한 줄로 접혀 상단바 밑에 붙는다 */
+    @Test @Config(qualifiers = "ko-w360dp-h780dp-xhdpi")
+    fun monthActivityPinnedDark() = shootMonthFromWeek("month_activity_pinned_dark", true, 1, withActivity()) {
+        compose.onNodeWithText(compose.activity.getString(R.string.activity_private)).performScrollTo()
+    }
+
+    @Test @Config(qualifiers = "ko-w360dp-h780dp-xhdpi")
+    fun monthActivityPinnedLight() = shootMonthFromWeek("month_activity_pinned_light", false, 1, withActivity()) {
+        compose.onNodeWithText(compose.activity.getString(R.string.activity_private)).performScrollTo()
+    }
+
+    @Test fun monthActivityLoadingLight() = shootMonthFromWeek("month_activity_loading_light", false, 1,
+        withActivity { ActivityState(loading = true) })
+
+    @Test fun monthActivityFailedLight() = shootMonthFromWeek("month_activity_failed_light", false, 1,
+        withActivity { ActivityState(error = "인터넷에 연결되어 있지 않아요") })
 }

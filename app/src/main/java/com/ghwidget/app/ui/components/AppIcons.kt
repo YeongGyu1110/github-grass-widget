@@ -25,7 +25,19 @@ object AppIcons {
         "M9 18c-4.51 2-5-2-7-2",
     )
 
+    val Lock = icon("M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z", "M7 11V7a5 5 0 0 1 10 0v4")
+
     val Bell = icon("M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0")
+
+    // GitHub 의 PR·이슈·저장소 모양 (Octicons 와 같은 모양을 이 앱의 선 아이콘으로)
+    val PullRequest = icon(circle(18f, 18f, 3f), circle(6f, 6f, 3f), "M13 6h3a2 2 0 0 1 2 2v7", "M6 9v12")
+    val PullRequestDraft = icon(circle(18f, 18f, 3f), circle(6f, 6f, 3f), "M18 6V5", "M18 11v-1", "M6 9v12")
+    val PullRequestClosed = icon(circle(6f, 6f, 3f), "M6 9v12", "M21 3l-6 6", "M21 9l-6-6", "M18 11.5V15", circle(18f, 18f, 3f))
+    val Merge = icon(circle(18f, 18f, 3f), circle(6f, 6f, 3f), "M6 21V9a9 9 0 0 0 9 9")
+    val IssueOpened = icon(circle(12f, 12f, 10f), circle(12f, 12f, 1f))
+    val IssueClosed = icon(circle(12f, 12f, 10f), "M9 12l2 2 4-4")
+    val IssueNotPlanned = icon(circle(12f, 12f, 10f), "M8 16l8-8")
+    val Repo = icon("M10 2v8l3-3 3 3V2", "M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20")
 
     // 화면 이동
     val Settings = icon(

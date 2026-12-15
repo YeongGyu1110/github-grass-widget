@@ -73,6 +73,64 @@
         <item quantity="other">%1$s contributions</item>
     </plurals>
     <string name="loading_contributions">Loading contributions…</string>
+    <!-- Month view: what was done on the picked day (or the whole month): repos committed to, PRs and issues opened (like GitHub's Contribution activity) -->
+    <!-- Title for the whole month (%1$s: month name, e.g. December) -->
+    <string name="activity_month_title">All of %1$s</string>
+    <!-- Whole month: title of the repositories group, and a repository row's details (e.g. 86 commits · 9 PRs · 6 issues · Created) -->
+    <plurals name="activity_month_repositories">
+        <item quantity="one">%1$s repository</item>
+        <item quantity="other">%1$s repositories</item>
+    </plurals>
+    <plurals name="activity_part_pull_requests">
+        <item quantity="one">%1$s PR</item>
+        <item quantity="other">%1$s PRs</item>
+    </plurals>
+    <plurals name="activity_part_reviews">
+        <item quantity="one">%1$s review</item>
+        <item quantity="other">%1$s reviews</item>
+    </plurals>
+    <string name="activity_part_created">Created</string>
+    <string name="activity_pick_day_hint">Tap a day to see just that day</string>
+    <string name="activity_loading">Loading activity…</string>
+    <string name="activity_failed">Couldn\'t load activity</string>
+    <string name="open_on_github">Open on GitHub</string>
+    <plurals name="activity_commits">
+        <item quantity="one">%1$s commit</item>
+        <item quantity="other">%1$s commits</item>
+    </plurals>
+    <!-- Right side of a repository row: commits made to it -->
+    <plurals name="activity_commit_count">
+        <item quantity="one">%1$s commit</item>
+        <item quantity="other">%1$s commits</item>
+    </plurals>
+    <plurals name="activity_pull_requests">
+        <item quantity="one">%1$s pull request</item>
+        <item quantity="other">%1$s pull requests</item>
+    </plurals>
+    <plurals name="activity_issues">
+        <item quantity="one">%1$s issue</item>
+        <item quantity="other">%1$s issues</item>
+    </plurals>
+    <plurals name="activity_reviews">
+        <item quantity="one">%1$s pull request reviewed</item>
+        <item quantity="other">%1$s pull requests reviewed</item>
+    </plurals>
+    <plurals name="activity_repositories">
+        <item quantity="one">%1$s new repository</item>
+        <item quantity="other">%1$s new repositories</item>
+    </plurals>
+    <!-- Detail line of a PR or issue: repository and number (e.g. maeil-mail #30) -->
+    <string name="activity_item_number">%1$s #%2$d</string>
+    <!-- Name of the state icon before a PR or issue (for screen readers) -->
+    <string name="activity_state_open">Open</string>
+    <string name="activity_state_draft">Draft</string>
+    <string name="activity_state_merged">Merged</string>
+    <string name="activity_state_closed">Closed</string>
+    <string name="activity_state_not_planned">Closed as not planned</string>
+    <!-- The app reads public data only, so contributions to private repositories are just counted -->
+    <string name="activity_private">Private repositories</string>
+    <string name="activity_private_hint">Where and what isn\'t visible</string>
+    <string name="activity_other">Other contributions</string>
 
     <!-- 연속 기록: 큰 숫자 옆 ("47 days in a row") -->
     <plurals name="streak_unit">

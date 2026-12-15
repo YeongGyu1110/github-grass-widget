@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.core.content.edit
 import com.ghwidget.app.R
 import java.io.File
+import java.time.YearMonth
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -46,6 +47,8 @@ class Store(context: Context) {
     /** 위젯별 모양: "<위젯 id>.<항목>" */
     private val widgetPrefs = app.getSharedPreferences("widgets", Context.MODE_PRIVATE)
     private val cacheFile = File(app.filesDir, "contributions.json")
+    /** 한 달 화면의 '한 일' 목록: 달마다 파일 하나 ("2026-12.json") */
+    private val activityDir = File(app.filesDir, "activity")
 
     init {
         // 1.0.2 까지의 사용자 이름 입력 방식에서 남은 값 정리 (평문 토큰 포함)
@@ -184,6 +187,7 @@ class Store(context: Context) {
 
     fun signIn(tokens: GitHubAuth.TokenSet) {
         cacheFile.delete()
+        clearActivity()
         clearAvatar()
         prefs.edit(commit = true) {
             putTokens(tokens)
@@ -197,6 +201,7 @@ class Store(context: Context) {
     /** notice: 자동 로그아웃일 때 로그인 화면에 보여줄 이유 (사용자가 직접 로그아웃하면 null) */
     fun signOut(notice: String? = null) {
         cacheFile.delete()
+        clearActivity()
         clearAvatar()
         prefs.edit(commit = true) {
             remove("accessToken")
@@ -227,6 +232,29 @@ class Store(context: Context) {
         }
     }
 
+    /** 로그인한 계정의 그 달 '한 일' (받아 둔 것이 없으면 null) */
+    fun cachedActivity(month: YearMonth): MonthActivity? {
+        val login = login ?: return null
+        val file = File(activityDir, "$month.json").takeIf { it.exists() } ?: return null
+        val activity = runCatching { MonthActivity.fromJson(file.readText()) }.getOrNull() ?: return null
+        return activity.takeIf { it.login.equals(login, ignoreCase = true) && it.month == month }
+    }
+
+    /** 저장하면서 달력에서 벗어난 오래된 달(1년 남짓 전)은 지운다 */
+    fun saveActivity(activity: MonthActivity) {
+        activityDir.mkdirs()
+        File(activityDir, "${activity.month}.json").writeText(activity.toJson())
+        val oldest = YearMonth.now().minusMonths(ACTIVITY_MONTHS)
+        activityDir.listFiles()?.forEach { f ->
+            val m = runCatching { YearMonth.parse(f.nameWithoutExtension) }.getOrNull()
+            if (m == null || m.isBefore(oldest)) f.delete()
+        }
+    }
+
+    private fun clearActivity() {
+        activityDir.deleteRecursively()
+    }
+
     var lastError: String?
         get() = prefs.getString("lastError", null)
         set(v) = prefs.edit { putString("lastError", v) }
@@ -249,6 +277,11 @@ class Store(context: Context) {
     var lastAttemptAt: Long
         get() = prefs.getLong("lastAttemptAt", 0L)
         set(v) = prefs.edit { putLong("lastAttemptAt", v) }
+
+    private companion object {
+        /** 잔디 달력이 보여주는 달 수 (1년 전 그달부터 이번 달까지 13달) */
+        const val ACTIVITY_MONTHS = 13L
+    }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
         name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default

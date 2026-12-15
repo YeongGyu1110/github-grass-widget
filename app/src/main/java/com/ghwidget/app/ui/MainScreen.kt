@@ -152,9 +152,13 @@ fun MainScreen(state: HomeState, actions: HomeActions) {
                             data,
                             open,
                             selected = selectedDay?.let(LocalDate::parse),
-                            onSelect = { selectedDay = it.toString() },
+                            // 고른 날을 다시 누르면 고르지 않은 상태로 (그 달 전체의 한 일)
+                            onSelect = { day -> selectedDay = day?.toString()?.takeIf { it != selectedDay } },
                             onMonthChange = { month = it.toString() },
                             onBack = ::closeMonth,
+                            activity = state.activity,
+                            onLoadActivity = actions.onLoadActivity,
+                            onOpenUrl = actions.onOpenUrl,
                         )
                         target == Screen.MONTH -> Box(Modifier.fillMaxSize())
                         else -> DashboardScreen(

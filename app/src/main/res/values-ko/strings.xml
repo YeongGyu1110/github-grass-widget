@@ -65,6 +65,55 @@
         <item quantity="other">%1$s회</item>
     </plurals>
     <string name="loading_contributions">기여 기록을 불러오는 중…</string>
+    <!-- 한 달 화면의 한 일: 고른 날(고르지 않았으면 그 달 전체)에 커밋한 저장소, 연 PR·이슈 등 (GitHub 프로필의 Contribution activity) -->
+    <!-- 그 달 전체의 한 일 제목 (%1$s: 달 이름, 예: 12월) -->
+    <string name="activity_month_title">%1$s 전체</string>
+    <!-- 그 달 전체: 기여한 저장소 묶음의 제목과, 저장소 줄 설명 (예: 커밋 86회 · PR 9건 · 이슈 6건 · 새로 만듦) -->
+    <plurals name="activity_month_repositories">
+        <item quantity="other">저장소 %1$s곳</item>
+    </plurals>
+    <plurals name="activity_part_pull_requests">
+        <item quantity="other">PR %1$s건</item>
+    </plurals>
+    <plurals name="activity_part_reviews">
+        <item quantity="other">리뷰 %1$s건</item>
+    </plurals>
+    <string name="activity_part_created">새로 만듦</string>
+    <string name="activity_pick_day_hint">날짜를 누르면 그날 한 일만 보여요</string>
+    <string name="activity_loading">한 일을 불러오는 중…</string>
+    <string name="activity_failed">한 일을 불러오지 못했어요</string>
+    <string name="open_on_github">GitHub에서 열기</string>
+    <plurals name="activity_commits">
+        <item quantity="other">커밋 %1$s회</item>
+    </plurals>
+    <!-- 저장소 줄 오른쪽: 그 저장소에 한 커밋 수 -->
+    <plurals name="activity_commit_count">
+        <item quantity="other">%1$s회</item>
+    </plurals>
+    <plurals name="activity_pull_requests">
+        <item quantity="other">PR %1$s건</item>
+    </plurals>
+    <plurals name="activity_issues">
+        <item quantity="other">이슈 %1$s건</item>
+    </plurals>
+    <plurals name="activity_reviews">
+        <item quantity="other">리뷰한 PR %1$s건</item>
+    </plurals>
+    <plurals name="activity_repositories">
+        <item quantity="other">새 저장소 %1$s곳</item>
+    </plurals>
+    <!-- PR·이슈 줄의 설명: 저장소 이름과 번호 (예: maeil-mail #30) -->
+    <string name="activity_item_number">%1$s #%2$d</string>
+    <!-- PR·이슈 줄 앞 상태 아이콘의 이름 (화면 읽기용) -->
+    <string name="activity_state_open">열림</string>
+    <string name="activity_state_draft">초안</string>
+    <string name="activity_state_merged">병합됨</string>
+    <string name="activity_state_closed">닫힘</string>
+    <string name="activity_state_not_planned">계획 없음으로 닫힘</string>
+    <!-- 앱은 공개 정보만 읽어서 비공개 저장소의 기여는 수만 알 수 있다 -->
+    <string name="activity_private">비공개 저장소</string>
+    <string name="activity_private_hint">어디에 무엇을 했는지는 보이지 않아요</string>
+    <string name="activity_other">그 밖의 기여</string>
 
     <!-- 연속 기록: 큰 숫자 옆 ("47일 연속") -->
     <plurals name="streak_unit">

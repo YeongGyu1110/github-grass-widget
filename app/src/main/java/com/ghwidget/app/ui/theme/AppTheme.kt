@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
  * - background: 화면 바탕 (라이트 흰색, 다크 #0D1117)
  * - surface: 한 단계 들어간 면 (미리보기 바탕, 선택 컨트롤 바탕)
  * - accent: GitHub 초록 버튼 색. 주요 버튼·스위치·슬라이더에만 쓴다
+ * - success·done: PR·이슈 상태 아이콘에만 쓴다 (GitHub 처럼 열림은 초록, 병합·해결은 보라, 닫힌 PR 은 destructive 의 빨강)
  */
 @Immutable
 data class AppColors(
@@ -43,6 +44,8 @@ data class AppColors(
     val onAccent: Color,
     val destructive: Color,
     val destructiveMuted: Color,
+    val success: Color,
+    val done: Color,
     val isDark: Boolean,
 )
 
@@ -56,6 +59,8 @@ private fun light(accent: Color) = AppColors(
     onAccent = Color.White,
     destructive = Color(0xFFD1242F),
     destructiveMuted = Color(0xFFFFEBE9),
+    success = Color(0xFF1A7F37),
+    done = Color(0xFF8250DF),
     isDark = false,
 )
 
@@ -69,6 +74,8 @@ private fun dark(accent: Color) = AppColors(
     onAccent = Color.White,
     destructive = Color(0xFFF85149),
     destructiveMuted = Color(0xFF25171C),
+    success = Color(0xFF3FB950),
+    done = Color(0xFFAB7DF8),
     isDark = true,
 )
 

@@ -11,6 +11,18 @@
     <!-- 재부팅 후 알림 다시 예약 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- 웹 페이지를 앱 위의 브라우저 탭(Custom Tabs)으로 열 때 설치된 브라우저를 찾는다 -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -27,6 +39,18 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 위젯 설정: 홈 화면에서 위젯을 길게 누르고 '설정'. 앱 화면과 섞이지 않게 따로 연다 -->
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:label="@string/widget_settings_title"
+            android:exported="true"
+            android:taskAffinity=""
+            android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
 

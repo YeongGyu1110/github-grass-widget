@@ -111,9 +111,9 @@ class TokenRefreshTest {
     @Test
     @Config(qualifiers = "ko")
     fun friendlyErrorsAreKoreanOnKoreanDevices() {
-        assertEquals("인터넷에 연결할 수 없어 GitHub 주소를 찾지 못했습니다", friendlyError(context, UnknownHostException()))
+        assertEquals("인터넷에 연결할 수 없어 GitHub에 접속하지 못했어요", friendlyError(context, UnknownHostException()))
         assertEquals(
-            "OAuth App 설정에서 Device Flow가 꺼져 있습니다.",
+            "OAuth App 설정에서 Device Flow가 꺼져 있어요.",
             GitHubAuth.errorMessage(context, "device_flow_disabled", null),
         )
         // 모르는 오류 코드는 GitHub 가 보낸 설명을 그대로

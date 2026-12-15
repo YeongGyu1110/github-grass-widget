@@ -53,10 +53,13 @@ object GitHubClient {
     /** avatarUrl: 프로필 이미지 주소 (사진을 바꾸면 주소도 바뀐다) */
     data class Viewer(val data: ContributionData, val avatarUrl: String?)
 
-    fun fetchViewer(token: String): Viewer {
+    fun fetchViewer(token: String): Viewer = parseViewer(graphql(token, JSONObject().put("query", QUERY).toString()))
+
+    /** GraphQL 요청 하나. 응답 본문을 돌려주고, 실패한 HTTP 응답은 FetchException 으로 던진다 */
+    internal fun graphql(token: String, body: String): String {
         val res = Http.post(
             "https://api.github.com/graphql",
-            JSONObject().put("query", QUERY).toString(),
+            body,
             mapOf(
                 "Authorization" to "bearer $token",
                 "Content-Type" to "application/json",
@@ -70,7 +73,7 @@ object GitHubClient {
             in 500..599 -> throw FetchException("GitHub 서버 오류 (HTTP ${res.code})", Kind.SERVER, res.code, retryable = true)
             else -> throw FetchException("HTTP ${res.code}", Kind.HTTP, res.code)
         }
-        return parseViewer(res.body)
+        return res.body
     }
 
     internal fun parseViewer(json: String): Viewer {

@@ -1,26 +1,27 @@
 package com.ghwidget.app
 
 import android.Manifest
-import android.app.LocaleManager
 import android.appwidget.AppWidgetManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.LocaleList
-import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
+import androidx.browser.customtabs.CustomTabsClient
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -40,20 +41,25 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.ghwidget.app.data.ActivityApi
 import com.ghwidget.app.data.DiagLog
 import com.ghwidget.app.data.GitHubAuth
 import com.ghwidget.app.data.Settings
 import com.ghwidget.app.data.Store
-import com.ghwidget.app.data.ThemeMode
 import com.ghwidget.app.data.TokenManager
 import com.ghwidget.app.data.friendlyError
+import com.ghwidget.app.data.monthCounts
 import com.ghwidget.app.reminder.Reminders
 import com.ghwidget.app.ui.Account
+import com.ghwidget.app.ui.ActivityState
 import com.ghwidget.app.ui.HomeActions
 import com.ghwidget.app.ui.MainScreen
 import com.ghwidget.app.ui.HomeState
+import com.ghwidget.app.ui.PlacedWidget
 import com.ghwidget.app.ui.theme.AppTheme
+import com.ghwidget.app.ui.theme.matchSystemBars
 import com.ghwidget.app.widget.ContributionWidgetProvider
+import com.ghwidget.app.widget.WidgetConfigActivity
 import com.ghwidget.app.widget.WidgetUpdater
 import com.ghwidget.app.work.Refresh
 import com.ghwidget.app.work.Sync
@@ -61,21 +67,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.YearMonth
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setOnExitAnimationListener { splash ->
-            // 로고 애니메이션이 아직 진행 중이면 끝까지(최대 0.3초) 보여준 뒤 부드럽게 사라진다
-            val remaining = (splash.iconAnimationStartMillis + splash.iconAnimationDurationMillis - SystemClock.uptimeMillis())
-                .coerceIn(0L, 300L)
+            // 로고 없이 배경색만 보이는 실행 화면도 있다 (앱이 아직 메모리에 있을 때 다시 열면 등).
+            // 그때 iconView 를 읽으면 NullPointerException 이 나므로 먼저 확인한다
+            val icon = runCatching { splash.iconView }.getOrNull()
+            // 로고 애니메이션이 아직 진행 중이면 끝까지(최대 0.3초) 보여준 뒤 부드럽게 사라진다.
+            // iconAnimationStartMillis 는 epoch 기준 시각이라 currentTimeMillis 와 비교한다
+            val remaining = if (icon == null) 0L else runCatching {
+                splash.iconAnimationStartMillis + splash.iconAnimationDurationMillis - System.currentTimeMillis()
+            }.getOrDefault(0L).coerceIn(0L, 300L)
             // Android 12+ 에서는 로고가 배경과 다른 레이어에 그려져서 따로 함께 사라지게 해야 한다
-            splash.iconView.animate()
-                .alpha(0f)
-                .scaleX(0.85f)
-                .scaleY(0.85f)
-                .setStartDelay(remaining)
-                .setDuration(200L)
-                .start()
+            icon?.animate()
+                ?.alpha(0f)
+                ?.scaleX(0.85f)
+                ?.scaleY(0.85f)
+                ?.setStartDelay(remaining)
+                ?.setDuration(200L)
+                ?.start()
             splash.view.animate()
                 .alpha(0f)
                 .setStartDelay(remaining)
@@ -85,10 +97,36 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        DiagLog.log(this, if (savedInstanceState == null) "앱 화면 열림" else "앱 화면 다시 만들어짐 (테마 등 설정 변경)")
-        // 이 앱의 언어를 바꾸고 돌아온 경우 위젯 문구도 맞춘다
+        DiagLog.log(this, if (savedInstanceState == null) "앱 화면 열림" else "앱 화면 다시 만들어짐 (언어·다크 모드 변경 등)")
+        // 휴대폰 설정에서 이 앱의 언어를 바꾸고 돌아온 경우 위젯 문구도 맞춘다
         WidgetUpdater.updateIfLocaleChanged(this)
+        if (savedInstanceState == null) refreshIfFromWidget(intent)
         setContent { MainRoute(this) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        refreshIfFromWidget(intent)
+    }
+
+    /**
+     * 위젯을 눌러 열었으면 새로 받아 온다 (앱 아이콘으로 열 때는 받지 않는다).
+     * 방금 받은 데이터가 있으면 같은 요청을 또 보내지 않는다
+     */
+    private fun refreshIfFromWidget(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_FROM_WIDGET, false) != true) return
+        intent.removeExtra(EXTRA_FROM_WIDGET)
+        val store = Store(this)
+        if (store.accessToken == null) return
+        val fetchedAt = store.cachedData()?.fetchedAt ?: 0L
+        if (System.currentTimeMillis() - fetchedAt < WIDGET_REFRESH_MIN_GAP_MS) return
+        Refresh.now(this, "위젯에서 앱 열기")
+    }
+
+    companion object {
+        /** 위젯을 눌러 앱을 열었음 (WidgetUpdater) */
+        const val EXTRA_FROM_WIDGET = "from_widget"
+        private const val WIDGET_REFRESH_MIN_GAP_MS = 60_000L
     }
 }
 
@@ -100,7 +138,7 @@ private fun MainRoute(activity: ComponentActivity) {
     val scope = rememberCoroutineScope()
     val widgetManager = remember { AppWidgetManager.getInstance(ctx) }
     val versionName = remember {
-        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull()?.let { "v$it" } ?: ""
+        runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: ""
     }
 
     var settings by remember { mutableStateOf(store.settings()) }
@@ -115,8 +153,6 @@ private fun MainRoute(activity: ComponentActivity) {
     var signOutNotice by remember { mutableStateOf(store.signOutNotice) }
     var reminderNextAt by remember { mutableStateOf(store.reminderNextAt) }
     var notificationsAllowed by remember { mutableStateOf(Reminders.canNotify(ctx)) }
-    // 언어를 바꾸면 시스템이 화면을 다시 만들므로 처음 한 번만 읽으면 된다
-    val appLanguage = remember { appLanguage(ctx) }
     var resumedAt by remember { mutableStateOf(System.currentTimeMillis()) }
 
     // 저장된 상태를 다시 읽는다 (새 데이터, 오류, 토큰 만료로 로그아웃됐을 수도 있음)
@@ -131,7 +167,13 @@ private fun MainRoute(activity: ComponentActivity) {
 
     val workInfos by remember { WorkManager.getInstance(ctx).getWorkInfosForUniqueWorkFlow(Refresh.NOW) }
         .collectAsState(initial = emptyList())
-    val refreshing = workInfos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
+    // 실제로 돌고 있거나, 막 요청해서 곧 시작할 때만 "동기화 중"으로 본다.
+    // 인터넷이 없어 기다리는 작업이나 실패 뒤 재시도를 기다리는 작업까지 세면 표시가 끝나지 않는다
+    val running = workInfos.any { it.state == WorkInfo.State.RUNNING }
+    val queued = workInfos.any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount == 0 }
+    val online = isOnline(ctx)
+    val refreshing = running || (queued && online)
+    val waitingForNetwork = queued && !running && !online
     LaunchedEffect(refreshing) {
         if (!refreshing) reloadFromStore()
     }
@@ -145,25 +187,46 @@ private fun MainRoute(activity: ComponentActivity) {
         pending = null
     }
 
+    // 한 달 화면의 '한 일': 달마다 받아 온 것. 계정이 바뀌면 비운다
+    var monthActivity by remember(login) { mutableStateOf<Map<YearMonth, ActivityState>>(emptyMap()) }
+
+    /**
+     * 그 달의 '한 일'을 보여줄 수 있게 한다. 받아 둔 것(화면에 들고 있거나 파일에 저장된 것)이
+     * 받은 뒤로 잔디 달력이 그대로이고 그사이 동기화도 없었으면 그대로 쓰고, 아니면 받아 둔 것을 보여주며 새로 받는다.
+     * 그래서 '한 일'은 잔디 달력만큼 새롭다 (동기화하거나 당겨서 새로고침하면 다음에 볼 때 다시 받는다)
+     */
+    fun loadActivity(month: YearMonth, retry: Boolean) {
+        val calendar = data ?: return
+        val current = monthActivity[month]
+        if (current?.loading == true) return
+        val known = current?.activity ?: store.cachedActivity(month)
+        val upToDate = known != null && known.matches(calendar) && known.fetchedAt >= calendar.fetchedAt
+        if (upToDate && !retry) {
+            if (current?.activity !== known) monthActivity = monthActivity + (month to ActivityState(known))
+            return
+        }
+        monthActivity = monthActivity + (month to ActivityState(known, loading = true))
+        val counts = calendar.monthCounts(month)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { ActivityApi.fetch(ctx, store, month, counts).also(store::saveActivity) }
+            }
+            result.exceptionOrNull()?.let { DiagLog.log(ctx, "$month 한 일 받기 실패: ${it.javaClass.simpleName}: ${it.message}") }
+            monthActivity = monthActivity + (
+                month to result.fold({ ActivityState(it) }, { ActivityState(known, error = friendlyError(ctx, it)) })
+                )
+        }
+    }
+
+    /** 설정은 잔디 알림뿐: 바뀌면 다시 예약 */
     fun applySettings(new: Settings) {
         val old = settings
+        if (new == old) return
         settings = new
         store.save(new)
-        if (new.appTheme != old.appTheme) DiagLog.log(ctx, "앱 테마 변경: ${old.appTheme} → ${new.appTheme}")
-        // 앱 테마·새로고침 간격·잔디 알림 설정만 바뀐 경우에는 위젯을 다시 그리지 않는다
-        val widgetPart = new.copy(
-            appTheme = old.appTheme, refreshHours = old.refreshHours, reminderEnabled = old.reminderEnabled,
-            reminderStartHour = old.reminderStartHour, reminderIntervalMin = old.reminderIntervalMin,
-        )
-        if (widgetPart != old) WidgetUpdater.updateAll(ctx)
-        if (new.refreshHours != old.refreshHours) Refresh.ensurePeriodic(ctx)
-        if (new.reminderEnabled != old.reminderEnabled || new.reminderStartHour != old.reminderStartHour ||
-            new.reminderIntervalMin != old.reminderIntervalMin
-        ) {
-            if (new.reminderEnabled != old.reminderEnabled) DiagLog.log(ctx, "잔디 알림 ${if (new.reminderEnabled) "켬" else "끔"}")
-            Reminders.schedule(ctx)
-            reminderNextAt = store.reminderNextAt
-        }
+        if (new.reminderEnabled != old.reminderEnabled) DiagLog.log(ctx, "잔디 알림 ${if (new.reminderEnabled) "켬" else "끔"}")
+        Reminders.schedule(ctx)
+        reminderNextAt = store.reminderNextAt
     }
 
     // 잔디 알림을 켤 때 알림 권한 요청 → 허용하면 켠다
@@ -213,12 +276,14 @@ private fun MainRoute(activity: ComponentActivity) {
         onPinWidget = {
             widgetManager.requestPinAppWidget(ComponentName(ctx, ContributionWidgetProvider::class.java), null, null)
         },
-        onOpenUrl = { url -> runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
-        loadDiagnostics = { DiagLog.read(ctx) },
-        onClearDiagnostics = { DiagLog.clear(ctx) },
-        onCopyDiagnostics = { text ->
-            ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(ctx.getString(R.string.diag_clip_label), text))
+        onOpenWidgetSettings = { id ->
+            runCatching {
+                ctx.startActivity(
+                    Intent(ctx, WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
+                )
+            }
         },
+        onOpenUrl = { url -> openInAppBrowser(ctx, url) },
         onReminderToggle = { on ->
             when {
                 !on -> applySettings(settings.copy(reminderEnabled = false))
@@ -228,10 +293,6 @@ private fun MainRoute(activity: ComponentActivity) {
                 else -> applySettings(settings.copy(reminderEnabled = true))
             }
         },
-        onPreviewReminder = {
-            if (Reminders.canNotify(ctx)) Reminders.preview(ctx)
-            else Toast.makeText(ctx, R.string.turn_on_notifications_first, Toast.LENGTH_SHORT).show()
-        },
         onOpenNotificationSettings = {
             runCatching {
                 ctx.startActivity(
@@ -240,12 +301,7 @@ private fun MainRoute(activity: ComponentActivity) {
                 )
             }
         },
-        onLanguageChange = { tag ->
-            if (tag != appLanguage) {
-                DiagLog.log(ctx, "앱 언어 변경: ${appLanguage.ifEmpty { "시스템" }} → ${tag.ifEmpty { "시스템" }}")
-                setAppLanguage(ctx, tag)
-            }
-        },
+        onLoadActivity = ::loadActivity,
     )
 
     // 진행 중인 로그인이 있으면 승인될 때까지 interval 초마다 확인한다
@@ -315,22 +371,12 @@ private fun MainRoute(activity: ComponentActivity) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // 앱 테마: 설정이 '시스템'이면 휴대폰 설정을 따른다
-    val systemDark = isSystemInDarkTheme()
-    val appDark = when (settings.appTheme) {
-        ThemeMode.SYSTEM -> systemDark
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
-    // 상태 표시줄·내비게이션 바 아이콘 색도 앱 테마에 맞춘다
-    LaunchedEffect(appDark) {
-        val transparent = android.graphics.Color.TRANSPARENT
-        val style = if (appDark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
-        activity.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-    }
+    // 앱 화면은 휴대폰의 라이트/다크 설정을 따른다. 상태 표시줄·내비게이션 바 아이콘 색도 맞춘다
+    val dark = isSystemInDarkTheme()
+    LaunchedEffect(dark) { activity.matchSystemBars(dark) }
 
     val currentPending = pending
-    AppTheme(darkTheme = appDark) {
+    AppTheme(darkTheme = dark) {
         MainScreen(
             state = HomeState(
                 settings = settings,
@@ -345,36 +391,36 @@ private fun MainRoute(activity: ComponentActivity) {
                 signOutNotice = signOutNotice,
                 reminderNextAt = reminderNextAt,
                 notificationsAllowed = notificationsAllowed,
-                appLanguage = appLanguage,
-                languageSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
                 resumedAt = resumedAt,
                 refreshing = refreshing,
+                waitingForNetwork = waitingForNetwork,
                 requestingCode = requestingCode,
                 loginError = loginError,
                 canPinWidget = widgetManager.isRequestPinAppWidgetSupported,
+                // 화면으로 돌아올 때마다 다시 확인 (위젯 추가 창이나 위젯 설정에서 돌아온 경우 등)
+                widgets = remember(resumedAt) { placedWidgets(ctx, widgetManager, store) },
                 versionName = versionName,
-                systemDark = systemDark,
                 avatar = avatar,
+                activity = monthActivity,
             ),
             actions = actions,
         )
     }
 }
 
-/**
- * 이 앱만의 언어 (Android 13+ 앱별 언어. 휴대폰 설정 → 앱 → 언어와 같은 값).
- * "" 이면 휴대폰 언어를 따른다
- */
-private fun appLanguage(ctx: Context): String =
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) ""
-    else ctx.getSystemService(LocaleManager::class.java).applicationLocales.takeIf { !it.isEmpty }?.get(0)?.language ?: ""
-
-/** 바꾸면 시스템이 화면을 새 언어로 다시 만들고, 위젯·알림도 이 언어를 쓴다 */
-private fun setAppLanguage(ctx: Context, tag: String) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    ctx.getSystemService(LocaleManager::class.java).applicationLocales =
-        if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+/** 인터넷을 쓸 수 있는 네트워크가 있는지 (새로고침 요청이 연결을 기다리는 중인지 가리는 데 쓴다) */
+private fun isOnline(ctx: Context): Boolean {
+    val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return true
+    val caps = cm.activeNetwork?.let(cm::getNetworkCapabilities) ?: return false
+    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
+
+/** 홈 화면에 놓인 이 앱의 위젯: 크기와 모양 (잔디 화면의 '홈 화면 위젯' 목록) */
+private fun placedWidgets(ctx: Context, manager: AppWidgetManager, store: Store): List<PlacedWidget> =
+    WidgetUpdater.ids(ctx, manager).map { id ->
+        val (w, h) = WidgetUpdater.sizeDp(ctx, manager, id)
+        PlacedWidget(id, store.widgetStyle(id), w, h)
+    }
 
 private fun loadAvatar(store: Store): ImageBitmap? =
     store.avatarFile.takeIf { it.exists() }
@@ -383,5 +429,26 @@ private fun loadAvatar(store: Store): ImageBitmap? =
 private fun openGitHubWithCode(ctx: Context, code: GitHubAuth.DeviceCode) {
     ctx.getSystemService(ClipboardManager::class.java)
         ?.setPrimaryClip(ClipData.newPlainText(ctx.getString(R.string.login_code_clip_label), code.userCode))
-    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(code.verificationUri))) }
+    openInAppBrowser(ctx, code.verificationUri)
+}
+
+/**
+ * 웹 페이지를 앱 위에 뜨는 브라우저 탭(Custom Tabs)으로 연다. 닫으면 바로 앱으로 돌아온다.
+ * 브라우저를 직접 정해서 연다: 그냥 열면 GitHub 앱이 링크를 가로채거나, 기본 브라우저를 정하지 않은 폰에서는
+ * 브라우저 선택 창이 뜬다. Custom Tabs 를 지원한다고 확인된 브라우저 > 기본 브라우저 > 설치된 첫 브라우저 순
+ * (일부 기기는 Custom Tabs 지원 여부 조회가 안 되지만, Chrome·삼성 인터넷은 그래도 탭으로 연다)
+ */
+private fun openInAppBrowser(ctx: Context, url: String) {
+    val uri = Uri.parse(url)
+    val pm = ctx.packageManager
+    val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://")).addCategory(Intent.CATEGORY_BROWSABLE)
+    val browsers = pm.queryIntentActivities(web, PackageManager.MATCH_ALL).map { it.activityInfo.packageName }.distinct()
+    val default = pm.resolveActivity(web, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName?.takeIf { it in browsers }
+    val pkg = CustomTabsClient.getPackageName(ctx, browsers) ?: default ?: browsers.firstOrNull()
+    if (pkg != null) {
+        val tab = CustomTabsIntent.Builder().setShowTitle(true).build()
+        tab.intent.setPackage(pkg)
+        if (runCatching { tab.launchUrl(ctx, uri) }.isSuccess) return
+    }
+    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
 }

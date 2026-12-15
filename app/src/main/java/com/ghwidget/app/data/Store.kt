@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.core.content.edit
 import com.ghwidget.app.R
 import java.io.File
+import java.time.YearMonth
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -12,70 +13,113 @@ enum class PaletteId(@StringRes val label: Int) {
     GREEN(R.string.palette_green), BLUE(R.string.palette_blue), PURPLE(R.string.palette_purple), ORANGE(R.string.palette_orange)
 }
 
-/** 위젯 모양·동작 설정 */
+/**
+ * 앱 설정 (잔디 알림).
+ * 앱 화면은 휴대폰의 라이트/다크와 언어를 따르고, 색은 GitHub 초록으로 고정이라 따로 고르지 않는다.
+ * 자동 새로고침 간격은 고르지 않고 Refresh.PERIODIC_HOURS 로 고정
+ */
 data class Settings(
-    val theme: ThemeMode = ThemeMode.SYSTEM,
-    val palette: PaletteId = PaletteId.GREEN,
-    /** 배경 불투명도 0~100 */
-    val bgOpacity: Int = 100,
-    val showHeader: Boolean = true,
-    val showMonths: Boolean = true,
-    val refreshHours: Int = 3,
-    /** 이 앱 화면의 테마 (위젯 테마와 별개) */
-    val appTheme: ThemeMode = ThemeMode.SYSTEM,
-    /** 대시보드(잔디 그래프·차트) 색상. null 이면 위젯 색상(palette)을 따른다 */
-    val dashboardPalette: PaletteId? = null,
     /** 늦은 시간까지 오늘 기여가 없으면 알림 */
     val reminderEnabled: Boolean = false,
     /** 첫 알림 시각 (시) */
     val reminderStartHour: Int = 21,
     /** 알림 간격 (분): 30 또는 60 */
     val reminderIntervalMin: Int = 60,
-) {
-    /** 대시보드에 실제로 쓰는 색상 */
-    val dashboardColors: PaletteId get() = dashboardPalette ?: palette
-}
+)
+
+/**
+ * 위젯 하나의 모양. 위젯마다 따로 저장하고, 홈 화면에서 위젯을 길게 눌러 '설정'으로 바꾼다
+ * (WidgetConfigActivity).
+ */
+data class WidgetStyle(
+    val theme: ThemeMode = ThemeMode.SYSTEM,
+    val palette: PaletteId = PaletteId.GREEN,
+    /** 배경 불투명도 0~100 */
+    val bgOpacity: Int = 100,
+    val showHeader: Boolean = true,
+    val showMonths: Boolean = true,
+)
 
 /** 설정·로그인 정보(SharedPreferences) + 마지막으로 받아온 데이터 캐시(파일) */
 class Store(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    /** 위젯별 모양: "<위젯 id>.<항목>" */
+    private val widgetPrefs = app.getSharedPreferences("widgets", Context.MODE_PRIVATE)
     private val cacheFile = File(app.filesDir, "contributions.json")
+    /** 한 달 화면의 '한 일' 목록: 달마다 파일 하나 ("2026-12.json") */
+    private val activityDir = File(app.filesDir, "activity")
 
     init {
         // 1.0.2 까지의 사용자 이름 입력 방식에서 남은 값 정리 (평문 토큰 포함)
         if (prefs.contains("username") || prefs.contains("token") || prefs.contains("etag")) {
             prefs.edit { remove("username"); remove("token"); remove("etag"); remove("etagUser") }
         }
+        // 1.9.0 까지 있던 설정 (새로고침 간격, 대시보드 색상), 앱 테마
+        if (prefs.contains("refreshHours") || prefs.contains("dashboardPalette") || prefs.contains("appTheme")) {
+            prefs.edit { remove("refreshHours"); remove("dashboardPalette"); remove("appTheme") }
+        }
+        // 진단 기록은 이제 파일에 남기지 않는다 (logcat 만)
+        File(app.filesDir, "diagnostics.log").takeIf { it.exists() }?.delete()
     }
 
     fun settings(): Settings = Settings(
-        theme = enumOr(prefs.getString("theme", null), ThemeMode.SYSTEM),
-        palette = enumOr(prefs.getString("palette", null), PaletteId.GREEN),
-        bgOpacity = prefs.getInt("bgOpacity", 100),
-        showHeader = prefs.getBoolean("showHeader", true),
-        showMonths = prefs.getBoolean("showMonths", true),
-        refreshHours = prefs.getInt("refreshHours", 3),
-        appTheme = enumOr(prefs.getString("appTheme", null), ThemeMode.SYSTEM),
-        dashboardPalette = prefs.getString("dashboardPalette", null)?.let { name -> PaletteId.entries.find { it.name == name } },
         reminderEnabled = prefs.getBoolean("reminderEnabled", false),
         reminderStartHour = prefs.getInt("reminderStartHour", 21),
         reminderIntervalMin = prefs.getInt("reminderIntervalMin", 60),
     )
 
     fun save(s: Settings) = prefs.edit {
-        putString("theme", s.theme.name)
-        putString("palette", s.palette.name)
-        putInt("bgOpacity", s.bgOpacity)
-        putBoolean("showHeader", s.showHeader)
-        putBoolean("showMonths", s.showMonths)
-        putInt("refreshHours", s.refreshHours)
-        putString("appTheme", s.appTheme.name)
-        putString("dashboardPalette", s.dashboardPalette?.name)
         putBoolean("reminderEnabled", s.reminderEnabled)
         putInt("reminderStartHour", s.reminderStartHour)
         putInt("reminderIntervalMin", s.reminderIntervalMin)
     }
+
+    // ------------------------------------------------------------ 위젯 모양
+
+    /**
+     * 위젯 하나의 모양. 아직 따로 정하지 않은 위젯은 앱에서 모든 위젯의 모양을 함께 고르던 때(2.0.0 전)의 값,
+     * 그것도 없으면 기본값. 그때 값은 읽기만 하므로 새로 놓는 위젯도 같은 모양으로 시작한다
+     */
+    fun widgetStyle(id: Int): WidgetStyle {
+        if (!widgetPrefs.contains("$id.palette")) return legacyWidgetStyle()
+        return WidgetStyle(
+            theme = enumOr(widgetPrefs.getString("$id.theme", null), ThemeMode.SYSTEM),
+            palette = enumOr(widgetPrefs.getString("$id.palette", null), PaletteId.GREEN),
+            bgOpacity = widgetPrefs.getInt("$id.bgOpacity", 100),
+            showHeader = widgetPrefs.getBoolean("$id.showHeader", true),
+            showMonths = widgetPrefs.getBoolean("$id.showMonths", true),
+        )
+    }
+
+    fun saveWidgetStyle(id: Int, s: WidgetStyle) = widgetPrefs.edit {
+        putString("$id.theme", s.theme.name)
+        putString("$id.palette", s.palette.name)
+        putInt("$id.bgOpacity", s.bgOpacity)
+        putBoolean("$id.showHeader", s.showHeader)
+        putBoolean("$id.showMonths", s.showMonths)
+    }
+
+    /** 위젯을 홈 화면에서 지웠을 때 */
+    fun deleteWidgetStyle(id: Int) = widgetPrefs.edit {
+        widgetPrefs.all.keys.filter { it.startsWith("$id.") }.forEach(::remove)
+    }
+
+    /** 백업에서 복원하면 위젯 id 가 바뀐다 */
+    fun moveWidgetStyle(from: Int, to: Int) {
+        if (!widgetPrefs.contains("$from.palette")) return
+        val style = widgetStyle(from)
+        deleteWidgetStyle(from)
+        saveWidgetStyle(to, style)
+    }
+
+    private fun legacyWidgetStyle() = WidgetStyle(
+        theme = enumOr(prefs.getString("theme", null), ThemeMode.SYSTEM),
+        palette = enumOr(prefs.getString("palette", null), PaletteId.GREEN),
+        bgOpacity = prefs.getInt("bgOpacity", 100),
+        showHeader = prefs.getBoolean("showHeader", true),
+        showMonths = prefs.getBoolean("showMonths", true),
+    )
 
     // ------------------------------------------------------------ 로그인
 
@@ -143,6 +187,7 @@ class Store(context: Context) {
 
     fun signIn(tokens: GitHubAuth.TokenSet) {
         cacheFile.delete()
+        clearActivity()
         clearAvatar()
         prefs.edit(commit = true) {
             putTokens(tokens)
@@ -156,6 +201,7 @@ class Store(context: Context) {
     /** notice: 자동 로그아웃일 때 로그인 화면에 보여줄 이유 (사용자가 직접 로그아웃하면 null) */
     fun signOut(notice: String? = null) {
         cacheFile.delete()
+        clearActivity()
         clearAvatar()
         prefs.edit(commit = true) {
             remove("accessToken")
@@ -186,6 +232,29 @@ class Store(context: Context) {
         }
     }
 
+    /** 로그인한 계정의 그 달 '한 일' (받아 둔 것이 없으면 null) */
+    fun cachedActivity(month: YearMonth): MonthActivity? {
+        val login = login ?: return null
+        val file = File(activityDir, "$month.json").takeIf { it.exists() } ?: return null
+        val activity = runCatching { MonthActivity.fromJson(file.readText()) }.getOrNull() ?: return null
+        return activity.takeIf { it.login.equals(login, ignoreCase = true) && it.month == month }
+    }
+
+    /** 저장하면서 달력에서 벗어난 오래된 달(1년 남짓 전)은 지운다 */
+    fun saveActivity(activity: MonthActivity) {
+        activityDir.mkdirs()
+        File(activityDir, "${activity.month}.json").writeText(activity.toJson())
+        val oldest = YearMonth.now().minusMonths(ACTIVITY_MONTHS)
+        activityDir.listFiles()?.forEach { f ->
+            val m = runCatching { YearMonth.parse(f.nameWithoutExtension) }.getOrNull()
+            if (m == null || m.isBefore(oldest)) f.delete()
+        }
+    }
+
+    private fun clearActivity() {
+        activityDir.deleteRecursively()
+    }
+
     var lastError: String?
         get() = prefs.getString("lastError", null)
         set(v) = prefs.edit { putString("lastError", v) }
@@ -208,6 +277,11 @@ class Store(context: Context) {
     var lastAttemptAt: Long
         get() = prefs.getLong("lastAttemptAt", 0L)
         set(v) = prefs.edit { putLong("lastAttemptAt", v) }
+
+    private companion object {
+        /** 잔디 달력이 보여주는 달 수 (1년 전 그달부터 이번 달까지 13달) */
+        const val ACTIVITY_MONTHS = 13L
+    }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
         name?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: default

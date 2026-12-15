@@ -19,21 +19,4 @@
         android:layout_height="match_parent"
         android:contentDescription="@string/widget_label"
         android:scaleType="fitCenter" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
-
-        <FrameLayout
-            android:id="@+id/click_header"
-            android:layout_width="match_parent"
-            android:layout_height="34dp" />
-
-        <FrameLayout
-            android:id="@+id/click_graph"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-    </LinearLayout>
 </FrameLayout>

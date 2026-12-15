@@ -2,9 +2,11 @@ package com.ghwidget.app.ui
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.ghwidget.app.data.ContributionData
-import com.ghwidget.app.data.DiagLog
 import com.ghwidget.app.data.GitHubAuth
+import com.ghwidget.app.data.MonthActivity
 import com.ghwidget.app.data.Settings
+import com.ghwidget.app.data.WidgetStyle
+import java.time.YearMonth
 
 sealed interface Account {
     data object SignedOut : Account
@@ -13,21 +15,20 @@ sealed interface Account {
     data class SignedIn(val login: String?) : Account
 }
 
-/** 로그인 후 하단 탭 */
-enum class Tab { Dashboard, Widget, Settings }
-
 data class HomeState(
     val settings: Settings,
     val account: Account,
     val data: ContributionData?,
     val error: String?,
     val refreshing: Boolean,
+    /** 새로고침을 요청했지만 인터넷이 없어 연결을 기다리는 중 */
+    val waitingForNetwork: Boolean = false,
     val requestingCode: Boolean = false,
     val loginError: String? = null,
     val canPinWidget: Boolean = true,
+    /** 홈 화면에 놓인 이 앱의 위젯들 (잔디 화면에서 각 위젯의 설정을 연다) */
+    val widgets: List<PlacedWidget> = emptyList(),
     val versionName: String = "",
-    /** 미리보기에서 '시스템' 테마를 어느 쪽으로 그릴지 */
-    val systemDark: Boolean = false,
     /** GitHub 프로필 이미지 (받기 전이면 null → 이니셜 표시) */
     val avatar: ImageBitmap? = null,
     /** 자동으로 로그아웃된 이유 (로그인 화면에 보여줌) */
@@ -36,12 +37,10 @@ data class HomeState(
     val reminderNextAt: Long = 0L,
     /** 알림 권한이 있는지 */
     val notificationsAllowed: Boolean = true,
-    /** 이 앱만 쓰는 언어: "" 이면 휴대폰 언어를 따름, "en", "ko" */
-    val appLanguage: String = "",
-    /** 앱 안에서 언어를 바꿀 수 있는지 (Android 13+ 앱별 언어) */
-    val languageSupported: Boolean = false,
     /** 화면으로 돌아온 시각. 바뀌면 "N분 전" 같은 표시를 새로 계산한다 */
     val resumedAt: Long = 0L,
+    /** 한 달 화면의 '한 일': 달마다 받아 온 것 (한 달 화면에서 본 달만) */
+    val activity: Map<YearMonth, ActivityState> = emptyMap(),
 )
 
 class HomeActions(
@@ -52,18 +51,23 @@ class HomeActions(
     val onSignOut: () -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onPinWidget: () -> Unit = {},
+    /** 홈 화면에 놓인 위젯 하나의 위젯 설정 열기 */
+    val onOpenWidgetSettings: (Int) -> Unit = {},
     val onOpenUrl: (String) -> Unit = {},
-    /** 진단 기록 (최근 것이 먼저) */
-    val loadDiagnostics: () -> List<DiagLog.Entry> = { emptyList() },
-    val onClearDiagnostics: () -> Unit = {},
-    val onCopyDiagnostics: (String) -> Unit = {},
     /** 잔디 알림 켜기/끄기 (켤 때 알림 권한 요청) */
     val onReminderToggle: (Boolean) -> Unit = {},
-    val onPreviewReminder: () -> Unit = {},
     val onOpenNotificationSettings: () -> Unit = {},
-    /** "" = 휴대폰 언어 따르기 */
-    val onLanguageChange: (String) -> Unit = {},
+    /**
+     * 한 달 화면에서 그 달을 볼 때: 그 달의 '한 일'을 받아 온다 (받아 둔 것이 아직 맞으면 그대로).
+     * retry 면 받아 둔 것과 상관없이 다시 (실패 뒤 '다시 시도')
+     */
+    val onLoadActivity: (month: YearMonth, retry: Boolean) -> Unit = { _, _ -> },
 )
 
-const val REPO_URL = "https://github.com/YeongGyu1110/github-grass-widget"
+/** 한 달의 '한 일': 받아 둔 내용(없으면 null), 받는 중인지, 마지막으로 받다가 실패한 이유 */
+data class ActivityState(val activity: MonthActivity? = null, val loading: Boolean = false, val error: String? = null)
+
+/** 홈 화면에 놓인 위젯 하나: 런처가 알려준 크기(dp)와 그 위젯의 모양 */
+data class PlacedWidget(val id: Int, val style: WidgetStyle, val widthDp: Float, val heightDp: Float)
+
 const val GITHUB_APPS_URL = "https://github.com/settings/applications"

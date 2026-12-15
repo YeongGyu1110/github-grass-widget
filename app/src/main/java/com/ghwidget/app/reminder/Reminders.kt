@@ -83,7 +83,7 @@ object Reminders {
             minutesLeft <= 90 -> r.getString(R.string.reminder_soon_title) to r.getString(R.string.reminder_soon_body, left, atRisk)
             index == 1 -> r.getString(R.string.reminder_first_title) to
                 if (streak > 0) r.getString(R.string.reminder_first_body_streak, streak) else r.getString(R.string.reminder_first_body)
-            else -> r.getString(R.string.reminder_mid_title, index, total) to
+            else -> r.getString(R.string.reminder_mid_title) to
                 if (streak > 0) r.getString(R.string.reminder_mid_body_streak, left, streak) else r.getString(R.string.reminder_mid_body, left)
         }
     }
@@ -165,13 +165,6 @@ object Reminders {
         val minutesLeft = Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).toMinutes().coerceAtLeast(1)
         val (title, text) = message(ctx, index, total, streak, minutesLeft)
         post(ctx, title, text)
-    }
-
-    /** 설정에서 "알림 미리 보기" */
-    fun preview(context: Context) {
-        val ctx = context.applicationContext
-        val (title, text) = message(ctx, 1, 4, 12, 180)
-        post(ctx, title, ctx.getString(R.string.reminder_preview_suffix, text))
     }
 
     private fun post(ctx: Context, title: String, text: String) {

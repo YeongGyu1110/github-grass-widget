@@ -568,7 +568,8 @@ private fun PinnedWeek(
  * - 고른 날: 무엇을 했는지. GitHub 프로필의 'Contribution activity' 처럼 커밋한 저장소와 커밋 수,
  *   연 PR·이슈(상태는 GitHub 와 같은 모양·색의 아이콘), 리뷰한 PR, 새로 만든 저장소
  * - 그 달 전체: 어디에 힘을 썼는지. 저장소마다 한 줄 (커밋·PR·이슈 수와 비율 막대). PR·이슈 하나하나는 날짜를 골라서 본다
- * 비공개 저장소의 기여는 앱이 볼 수 없어 수만 적는다 (잔디 달력의 수에서 목록에 있는 것을 뺀 나머지).
+ * 비공개 저장소의 기여는 앱이 볼 수 없어 수만 적는다 (목록을 받을 때의 잔디 달력 수에서 목록에 있는 것을 뺀 나머지).
+ * 그 뒤로 달력이 바뀌었으면 받아 둔 목록 아래에 불러오는 중(받지 못했으면 그 까닭)이라고 적는다: 아직 받지 못한 기여가 있다
  *
  * 제목은 고른 날 한 줄 "12월 2일 (수) · 27회 기여했어요" (오늘이면 날짜 뒤에 '오늘').
  * 그 달 전체로 돌아가려면 GitHub 처럼 고른 날을 한 번 더 누른다.
@@ -598,7 +599,9 @@ private fun ActivitySection(
         generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.sumOf { data.byDate[it]?.count ?: 0 }
     }
     val known = state?.activity
-    val summary = remember(known, from, to, count) { known?.summary(from, to, count) }
+    val summary = remember(known, from, to) { known?.summary(from, to) }
+    // 이 기간에 아직 받지 못한 기여가 있는지: 받아 둔 것이 없거나, 받은 뒤로 달력의 수가 바뀌었다
+    val missing = remember(known, from, to, count) { count > 0 && known?.calendarCount(from, to) != count }
 
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         if (selected != null) {
@@ -617,14 +620,14 @@ private fun ActivitySection(
             }
         }
         // 받아 둔 것이 있으면 새로 받는 동안에도, 받지 못했어도 그것을 보여준다
+        when {
+            summary == null || summary.isEmpty -> Unit
+            selected != null -> DayActivity(summary, data.username, nf, barColor, onOpenUrl)
+            else -> MonthActivityList(summary, data.username, nf, barColor, onOpenUrl)
+        }
         val error = state?.error?.takeIf { !state.loading }
         when {
-            summary != null -> when {
-                summary.isEmpty -> Unit
-                selected != null -> DayActivity(summary, data.username, nf, barColor, onOpenUrl)
-                else -> MonthActivityList(summary, data.username, nf, barColor, onOpenUrl)
-            }
-            count == 0 -> Unit
+            !missing -> Unit
             error != null -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Alert(stringResource(R.string.activity_failed), error)
                 AppButton(stringResource(R.string.try_again), onRetry, variant = ButtonVariant.Outline)

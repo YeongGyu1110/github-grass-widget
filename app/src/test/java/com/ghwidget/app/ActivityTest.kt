@@ -63,6 +63,9 @@ class ActivityTest {
     private fun parse(zone: ZoneId = seoul, calendar: List<Int> = List(31) { 0 }) =
         ActivityApi.parse(response, month, zone, calendar, now = 1L)
 
+    /** 날짜별 기여 수가 counts 이고 나머지 날은 0 인 12월 달력 */
+    private fun calendarOf(vararg counts: Pair<Int, Int>) = List(31) { i -> counts.toMap()[i + 1] ?: 0 }
+
     @Test
     fun requestCoversTheWholeMonthInLocalTime() {
         val vars = JSONObject(ActivityApi.requestBody(month, seoul)).getJSONObject("variables")
@@ -123,7 +126,7 @@ class ActivityTest {
     fun daySummaryListsWhatWasDoneAndCountsTheRestAsPrivate() {
         val day = LocalDate.of(2026, 12, 9)
         // 커밋 4 (3 + 1) + PR 2 + 새 저장소 1 = 7, 달력에는 8 → 비공개 1
-        val s = parse().summary(day, day, calendarCount = 8)
+        val s = parse(calendar = calendarOf(8 to 3, 9 to 8)).summary(day, day)
         assertEquals(listOf("octocat/hello-world" to 3, "github/docs" to 1), s.commits.map { it.repo.nameWithOwner to it.count })
         assertEquals(
             "https://github.com/octocat/hello-world/commits?author=octocat&since=2026-12-09&until=2026-12-09",
@@ -139,7 +142,7 @@ class ActivityTest {
 
     @Test
     fun monthSummaryAddsUpEachRepository() {
-        val s = parse().summary(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), calendarCount = 5)
+        val s = parse(calendar = calendarOf(9 to 5)).summary(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
         assertEquals(listOf("octocat/hello-world" to 4, "github/docs" to 1), s.commits.map { it.repo.nameWithOwner to it.count })
         assertEquals(
             "https://github.com/octocat/hello-world/commits?author=octocat&since=2026-12-01&until=2026-12-31",
@@ -153,7 +156,7 @@ class ActivityTest {
 
     @Test
     fun monthByRepositoryPutsTheBusiestFirst() {
-        val s = parse().summary(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), calendarCount = 10)
+        val s = parse(calendar = calendarOf(2 to 1, 6 to 1, 9 to 7, 20 to 3)).summary(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
         val repos = s.byRepo()
         // hello-world: 커밋 4 + PR 2 = 6. docs: 커밋 1 + 이슈 1 = 2. new-app: 만듦 1 + 이슈 1 = 2 (같으면 이름순)
         assertEquals(listOf("octocat/hello-world", "github/docs", "octocat/new-app"), repos.map { it.repo.nameWithOwner })
@@ -164,13 +167,22 @@ class ActivityTest {
         assertFalse(hello.created)
         assertTrue(repos[2].created)
         // 저장소별 합이 목록 전체와 같다
-        assertEquals(10 - s.other, repos.sumOf { it.total })
+        assertEquals(12 - s.other, repos.sumOf { it.total })
+    }
+
+    @Test
+    fun calendarCountCoversOnlyTheRange() {
+        val a = parse(calendar = calendarOf(1 to 2, 9 to 8, 31 to 4))
+        assertEquals(8, a.calendarCount(LocalDate.of(2026, 12, 9), LocalDate.of(2026, 12, 9)))
+        assertEquals(0, a.calendarCount(LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 10)))
+        assertEquals(12, a.calendarCount(LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 31)))
+        assertEquals(14, a.calendarCount(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
     }
 
     @Test
     fun emptyDay() {
         val day = LocalDate.of(2026, 12, 3)
-        assertTrue(parse().summary(day, day, calendarCount = 0).isEmpty)
+        assertTrue(parse().summary(day, day).isEmpty)
     }
 
     @Test

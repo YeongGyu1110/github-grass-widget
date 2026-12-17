@@ -58,11 +58,16 @@ data class MonthActivity(
     val calendar: List<Int>,
     val fetchedAt: Long,
 ) {
+    /** 받을 때 잔디 달력에 있던 from~to 의 기여 수. 지금 달력의 수와 다르면 그사이 바뀐 기여가 이 목록에는 아직 없다 */
+    fun calendarCount(from: LocalDate, to: LocalDate): Int =
+        calendar.filterIndexed { i, _ -> month.atDay(i + 1).let { !it.isBefore(from) && !it.isAfter(to) } }.sum()
+
     /**
      * from~to (하루면 같은 날) 동안 한 일.
-     * calendarCount: 같은 기간의 잔디 달력 기여 수. 목록에 없는 만큼은 '그 밖의 기여'(대개 비공개 저장소)로 센다
+     * 잔디 달력의 기여 수에서 목록에 없는 만큼은 '그 밖의 기여'(대개 비공개 저장소)로 센다.
+     * 지금 달력이 아니라 이 목록과 함께 있던 달력(calendar)으로 센다: 그 뒤에 생겨 아직 받지 못한 기여는 비공개 기여가 아니다
      */
-    fun summary(from: LocalDate, to: LocalDate, calendarCount: Int): ActivitySummary {
+    fun summary(from: LocalDate, to: LocalDate): ActivitySummary {
         fun ActivityItem.inRange() = !date.isBefore(from) && !date.isAfter(to)
         val commits = this.commits.filter { !it.date.isBefore(from) && !it.date.isAfter(to) }
             .groupBy { it.repo }
@@ -76,7 +81,7 @@ data class MonthActivity(
         val listed = commits.sumOf { it.count } + prs.size + issues.size + reviews.size + repos.size
         return ActivitySummary(
             commits, prs, issues, reviews, repos,
-            other = (calendarCount - listed).coerceAtLeast(0),
+            other = (calendarCount(from, to) - listed).coerceAtLeast(0),
             otherIsPrivate = restricted > 0,
         )
     }
@@ -169,7 +174,7 @@ data class ActivitySummary(
     val issues: List<ActivityItem>,
     val reviews: List<ActivityItem>,
     val repositories: List<ActivityItem>,
-    /** 잔디 달력에는 있지만 목록에는 없는 기여 수 */
+    /** 목록을 받을 때 잔디 달력에는 있었지만 목록에는 없는 기여 수 */
     val other: Int,
     /** 그 달에 GitHub 가 숨긴 비공개 저장소의 기여가 있었음: other 는 대개 그것 */
     val otherIsPrivate: Boolean,

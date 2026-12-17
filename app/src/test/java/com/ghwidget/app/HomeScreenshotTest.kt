@@ -402,6 +402,13 @@ class HomeScreenshotTest {
     @Test fun monthActivityLoadingLight() = shootMonthFromWeek("month_activity_loading_light", false, 1,
         withActivity { ActivityState(loading = true) })
 
+    /** 받아 둔 뒤로 어제 커밋 2회가 더 생겨 새로 받는 중: 받아 둔 목록 아래에 불러오는 중 (비공개 저장소는 1회 그대로) */
+    @Test fun monthActivityStaleLight() = shootMonthFromWeek("month_activity_stale_light", false, 1,
+        withActivity { a ->
+            val day = LocalDate.now().minusDays(1).dayOfMonth
+            ActivityState(a.copy(commits = a.commits.take(1), calendar = a.calendar.mapIndexed { i, n -> if (i + 1 == day) 7 else n }), loading = true)
+        })
+
     @Test fun monthActivityFailedLight() = shootMonthFromWeek("month_activity_failed_light", false, 1,
         withActivity { ActivityState(error = "인터넷에 연결되어 있지 않아요") })
 }

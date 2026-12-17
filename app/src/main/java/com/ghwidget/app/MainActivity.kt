@@ -215,6 +215,8 @@ private fun MainRoute(activity: ComponentActivity) {
             monthActivity = monthActivity + (
                 month to result.fold({ ActivityState(it) }, { ActivityState(known, error = friendlyError(ctx, it)) })
                 )
+            // 받는 동안 동기화가 끝나 달력이 바뀌었으면, 그때의 요청은 위에서 건너뛰었으니 새 달력에 맞춰 다시 받는다
+            if (result.isSuccess && data != calendar) loadActivity(month, retry = false)
         }
     }
 

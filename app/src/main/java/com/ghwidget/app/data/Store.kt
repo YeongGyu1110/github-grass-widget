@@ -40,10 +40,15 @@ data class WidgetStyle(
     val showMonths: Boolean = true,
 )
 
-/** 설정·로그인 정보(SharedPreferences) + 마지막으로 받아온 데이터 캐시(파일) */
+/**
+ * 설정·로그인 정보(SharedPreferences) + 마지막으로 받아온 데이터 캐시(파일).
+ * 백업에는 설정(settings)과 위젯 모양(widgets)만 들어간다: 로그인 정보와 받아온 데이터는 넣지 않는다 (xml/backup_rules)
+ */
 class Store(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    /** 로그인한 계정: 토큰(암호화), 계정 이름, 마지막 오류 등 로그아웃하면 지우는 것 */
+    private val account = app.getSharedPreferences("account", Context.MODE_PRIVATE)
     /** 위젯별 모양: "<위젯 id>.<항목>" */
     private val widgetPrefs = app.getSharedPreferences("widgets", Context.MODE_PRIVATE)
     private val cacheFile = File(app.filesDir, "contributions.json")
@@ -58,6 +63,12 @@ class Store(context: Context) {
         // 1.9.0 까지 있던 설정 (새로고침 간격, 대시보드 색상), 앱 테마
         if (prefs.contains("refreshHours") || prefs.contains("dashboardPalette") || prefs.contains("appTheme")) {
             prefs.edit { remove("refreshHours"); remove("dashboardPalette"); remove("appTheme") }
+        }
+        // 2.0.0 까지의 로그인: 공개 정보만 읽는 예전 OAuth App 의 토큰이 평문으로 남아 있다. 지우고 다시 로그인하게 한다
+        if (OLD_ACCOUNT_KEYS.any(prefs::contains)) {
+            val wasSignedIn = prefs.contains("accessToken")
+            prefs.edit(commit = true) { OLD_ACCOUNT_KEYS.forEach(::remove) }
+            if (wasSignedIn && !signedIn) signOut(notice = app.getString(R.string.sign_in_changed))
         }
         // 진단 기록은 이제 파일에 남기지 않는다 (logcat 만)
         File(app.filesDir, "diagnostics.log").takeIf { it.exists() }?.delete()
@@ -123,45 +134,48 @@ class Store(context: Context) {
 
     // ------------------------------------------------------------ 로그인
 
-    /** GitHub OAuth 액세스 토큰. null 이면 로그아웃 상태 */
-    val accessToken: String? get() = prefs.getString("accessToken", null)
+    /** 로그인한 상태인지. 토큰을 풀지 않고 알 수 있어 화면과 위젯에서는 이것을 쓴다 */
+    val signedIn: Boolean get() = account.contains("accessToken")
 
-    /** access token 갱신용 토큰 (짧은 수명 토큰을 쓰는 OAuth App 일 때만 있음) */
-    val refreshToken: String? get() = prefs.getString("refreshToken", null)
+    /** GitHub 액세스 토큰. 로그아웃 상태이거나 저장한 토큰을 풀 수 없으면 null */
+    val accessToken: String? get() = account.getString("accessToken", null)?.let(TokenCipher::decrypt)
+
+    /** access token 갱신용 토큰 */
+    val refreshToken: String? get() = account.getString("refreshToken", null)?.let(TokenCipher::decrypt)
 
     /** access token 만료 시각 (epoch ms). 0 이면 만료 없음/모름 */
-    val accessExpiresAt: Long get() = prefs.getLong("accessExpiresAt", 0L)
+    val accessExpiresAt: Long get() = account.getLong("accessExpiresAt", 0L)
 
     /** refresh token 만료 시각 (epoch ms). 0 이면 모름 */
-    val refreshExpiresAt: Long get() = prefs.getLong("refreshExpiresAt", 0L)
+    val refreshExpiresAt: Long get() = account.getLong("refreshExpiresAt", 0L)
 
     /** 자동으로 로그아웃된 이유 (로그인 화면에 보여준다). 다시 로그인하면 지워짐 */
     var signOutNotice: String?
-        get() = prefs.getString("signOutNotice", null)
-        set(v) = prefs.edit(commit = true) { putString("signOutNotice", v) }
+        get() = account.getString("signOutNotice", null)
+        set(v) = account.edit(commit = true) { putString("signOutNotice", v) }
 
     /**
      * 갱신한 토큰 묶음 저장. refresh token 은 한 번 쓰면 무효가 되므로
      * 저장이 날아가면 다시 로그인해야 한다 → 디스크에 바로 쓴다(commit).
      */
-    fun saveTokens(t: GitHubAuth.TokenSet) = prefs.edit(commit = true) { putTokens(t) }
+    fun saveTokens(t: GitHubAuth.TokenSet) = account.edit(commit = true) { putTokens(t) }
 
     private fun android.content.SharedPreferences.Editor.putTokens(t: GitHubAuth.TokenSet) {
-        putString("accessToken", t.accessToken)
-        putString("refreshToken", t.refreshToken)
+        putString("accessToken", TokenCipher.encrypt(t.accessToken))
+        putString("refreshToken", t.refreshToken?.let(TokenCipher::encrypt))
         putLong("accessExpiresAt", t.accessExpiresAt ?: 0L)
         putLong("refreshExpiresAt", t.refreshExpiresAt ?: 0L)
     }
 
     /** 로그인한 GitHub 계정 이름. 로그인 직후 첫 데이터를 받기 전에는 null */
     var login: String?
-        get() = prefs.getString("login", null)
-        set(v) = prefs.edit { putString("login", v) }
+        get() = account.getString("login", null)
+        set(v) = account.edit { putString("login", v) }
 
     /** 진행 중인 Device Flow 로그인 (브라우저에 다녀오는 동안 앱이 종료돼도 이어서 확인하려고 저장) */
     var pendingLogin: GitHubAuth.DeviceCode?
-        get() = prefs.getString("pendingLogin", null)?.let { runCatching { GitHubAuth.DeviceCode.fromJson(it) }.getOrNull() }
-        set(v) = prefs.edit { putString("pendingLogin", v?.toJson()) }
+        get() = account.getString("pendingLogin", null)?.let { runCatching { GitHubAuth.DeviceCode.fromJson(it) }.getOrNull() }
+        set(v) = account.edit { putString("pendingLogin", v?.toJson()) }
 
     // ------------------------------------------------------------ 프로필 이미지
 
@@ -170,8 +184,8 @@ class Store(context: Context) {
 
     /** 지금 저장된 프로필 이미지를 받은 주소. 주소가 바뀌었을 때만 다시 받는다 */
     var avatarUrl: String?
-        get() = prefs.getString("avatarUrl", null)
-        set(v) = prefs.edit { putString("avatarUrl", v) }
+        get() = account.getString("avatarUrl", null)
+        set(v) = account.edit { putString("avatarUrl", v) }
 
     fun needsAvatar(url: String): Boolean = url != avatarUrl || !avatarFile.exists()
 
@@ -182,14 +196,14 @@ class Store(context: Context) {
 
     private fun clearAvatar() {
         avatarFile.delete()
-        prefs.edit { remove("avatarUrl") }
+        account.edit { remove("avatarUrl") }
     }
 
     fun signIn(tokens: GitHubAuth.TokenSet) {
         cacheFile.delete()
         clearActivity()
         clearAvatar()
-        prefs.edit(commit = true) {
+        account.edit(commit = true) {
             putTokens(tokens)
             remove("signOutNotice")
             remove("login")
@@ -203,7 +217,7 @@ class Store(context: Context) {
         cacheFile.delete()
         clearActivity()
         clearAvatar()
-        prefs.edit(commit = true) {
+        account.edit(commit = true) {
             remove("accessToken")
             remove("refreshToken")
             remove("accessExpiresAt")
@@ -226,7 +240,7 @@ class Store(context: Context) {
 
     fun saveData(data: ContributionData) {
         cacheFile.writeText(data.toJson())
-        prefs.edit {
+        account.edit {
             putString("login", data.username)
             remove("lastError")
         }
@@ -256,8 +270,8 @@ class Store(context: Context) {
     }
 
     var lastError: String?
-        get() = prefs.getString("lastError", null)
-        set(v) = prefs.edit { putString("lastError", v) }
+        get() = account.getString("lastError", null)
+        set(v) = account.edit { putString("lastError", v) }
 
     /** 다음 잔디 알림 확인 시각 (epoch ms), 0 이면 예약 없음 */
     var reminderNextAt: Long
@@ -281,6 +295,12 @@ class Store(context: Context) {
     private companion object {
         /** 잔디 달력이 보여주는 달 수 (1년 전 그달부터 이번 달까지 13달) */
         const val ACTIVITY_MONTHS = 13L
+
+        /** 2.0.0 까지 로그인 정보를 설정과 함께 두던 때의 이름들 */
+        val OLD_ACCOUNT_KEYS = listOf(
+            "accessToken", "refreshToken", "accessExpiresAt", "refreshExpiresAt",
+            "login", "pendingLogin", "avatarUrl", "lastError", "signOutNotice",
+        )
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

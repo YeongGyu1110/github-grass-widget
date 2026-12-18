@@ -70,4 +70,8 @@ data class ActivityState(val activity: MonthActivity? = null, val loading: Boole
 /** 홈 화면에 놓인 위젯 하나: 런처가 알려준 크기(dp)와 그 위젯의 모양 */
 data class PlacedWidget(val id: Int, val style: WidgetStyle, val widthDp: Float, val heightDp: Float)
 
-const val GITHUB_APPS_URL = "https://github.com/settings/applications"
+/** 이 앱에 준 권한을 보고 거두는 곳 (승인한 GitHub App 목록) */
+const val GITHUB_APPS_URL = "https://github.com/settings/apps/authorizations"
+
+/** 이 앱이 볼 수 있는 비공개 저장소를 고르는 곳 (설치한 GitHub App 목록) */
+const val GITHUB_INSTALLATIONS_URL = "https://github.com/settings/installations"

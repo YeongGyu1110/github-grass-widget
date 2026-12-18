@@ -67,6 +67,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.time.YearMonth
 
 class MainActivity : ComponentActivity() {
@@ -117,7 +118,7 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(EXTRA_FROM_WIDGET, false) != true) return
         intent.removeExtra(EXTRA_FROM_WIDGET)
         val store = Store(this)
-        if (store.accessToken == null) return
+        if (!store.signedIn) return
         val fetchedAt = store.cachedData()?.fetchedAt ?: 0L
         if (System.currentTimeMillis() - fetchedAt < WIDGET_REFRESH_MIN_GAP_MS) return
         Refresh.now(this, "위젯에서 앱 열기")
@@ -144,7 +145,7 @@ private fun MainRoute(activity: ComponentActivity) {
     var settings by remember { mutableStateOf(store.settings()) }
     var data by remember { mutableStateOf(store.cachedData()) }
     var error by remember { mutableStateOf(store.lastError) }
-    var signedIn by remember { mutableStateOf(store.accessToken != null) }
+    var signedIn by remember { mutableStateOf(store.signedIn) }
     var login by remember { mutableStateOf(store.login) }
     var pending by remember { mutableStateOf(store.pendingLogin) }
     var requestingCode by remember { mutableStateOf(false) }
@@ -160,7 +161,7 @@ private fun MainRoute(activity: ComponentActivity) {
         data = store.cachedData()
         error = store.lastError
         login = store.login
-        signedIn = store.accessToken != null
+        signedIn = store.signedIn
         avatar = loadAvatar(store)
         signOutNotice = store.signOutNotice
     }
@@ -211,7 +212,10 @@ private fun MainRoute(activity: ComponentActivity) {
             val result = withContext(Dispatchers.IO) {
                 runCatching { ActivityApi.fetch(ctx, store, month, counts).also(store::saveActivity) }
             }
-            result.exceptionOrNull()?.let { DiagLog.log(ctx, "$month 한 일 받기 실패: ${it.javaClass.simpleName}: ${it.message}") }
+            // 응답 해석 오류의 문구에는 받은 내용(비공개 저장소 이름 등)이 섞일 수 있어 통신 오류의 문구만 남긴다
+            result.exceptionOrNull()?.let {
+                DiagLog.log(ctx, "$month 한 일 받기 실패: ${it.javaClass.simpleName}${if (it is IOException) ": ${it.message}" else ""}")
+            }
             monthActivity = monthActivity + (
                 month to result.fold({ ActivityState(it) }, { ActivityState(known, error = friendlyError(ctx, it)) })
                 )
@@ -325,7 +329,14 @@ private fun MainRoute(activity: ComponentActivity) {
                 GitHubAuth.Poll.Pending -> {}
                 is GitHubAuth.Poll.SlowDown -> interval = result.interval
                 is GitHubAuth.Poll.Success -> {
-                    store.signIn(result.tokens)
+                    // 토큰을 암호화해 저장하지 못하면(Keystore 오류) 로그인하지 않은 것으로 두고 알린다
+                    val saved = runCatching { withContext(Dispatchers.IO) { store.signIn(result.tokens) } }
+                    if (saved.isFailure) {
+                        DiagLog.log(ctx, "로그인 정보 저장 실패: ${saved.exceptionOrNull()?.javaClass?.simpleName}")
+                        loginError = ctx.getString(R.string.error_token_not_saved)
+                        cancelLogin()
+                        break
+                    }
                     DiagLog.log(
                         ctx,
                         "로그인 완료 (토큰 만료: ${result.tokens.accessExpiresAt?.let(TokenManager::time) ?: "없음"}, " +

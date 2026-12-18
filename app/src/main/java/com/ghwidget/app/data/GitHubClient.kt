@@ -76,13 +76,21 @@ object GitHubClient {
         return res.body
     }
 
-    internal fun parseViewer(json: String): Viewer {
-        val res = JSONObject(json)
+    /**
+     * 응답의 data 에서 viewer. 저장소 하나만 막혀도(조직의 접근 제한 등) GitHub 는 나머지 내용과 errors 를 함께 주므로,
+     * 필요한 것(has)이 들어 있으면 오류가 섞여 있어도 쓴다. 없으면 그 오류를 던진다
+     */
+    internal fun viewer(res: JSONObject, has: String): JSONObject {
+        val viewer = res.optJSONObject("data")?.optJSONObject("viewer")
+        if (viewer?.optJSONObject(has) != null) return viewer
         res.optJSONArray("errors")?.let { errs ->
             throw FetchException(errs.optJSONObject(0)?.optString("message") ?: "GraphQL 오류", Kind.GRAPHQL)
         }
-        val viewer = res.optJSONObject("data")?.optJSONObject("viewer")
-            ?: throw FetchException("GitHub 계정 정보를 받지 못했습니다", Kind.NO_VIEWER)
+        throw FetchException("GitHub 계정 정보를 받지 못했습니다", Kind.NO_VIEWER)
+    }
+
+    internal fun parseViewer(json: String): Viewer {
+        val viewer = viewer(JSONObject(json), has = "contributionsCollection")
         val cal = viewer.getJSONObject("contributionsCollection").getJSONObject("contributionCalendar")
 
         val days = ArrayList<ContributionDay>(371)

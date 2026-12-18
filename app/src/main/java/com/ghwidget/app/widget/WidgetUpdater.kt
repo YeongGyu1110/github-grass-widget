@@ -41,7 +41,7 @@ object WidgetUpdater {
         val style = store.widgetStyle(widgetId)
         val data = store.cachedData()
         val message = when {
-            store.accessToken == null -> context.getString(
+            !store.signedIn -> context.getString(
                 if (store.signOutNotice != null) R.string.widget_sign_in_again else R.string.widget_sign_in,
             )
             data == null -> store.lastError ?: context.getString(R.string.loading)

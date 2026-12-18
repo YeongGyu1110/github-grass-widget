@@ -95,7 +95,7 @@ object Reminders {
         val ctx = context.applicationContext
         val store = Store(ctx)
         val s = store.settings()
-        if (!s.reminderEnabled || store.accessToken == null) {
+        if (!s.reminderEnabled || !store.signedIn) {
             cancel(ctx)
             return
         }

@@ -345,7 +345,7 @@ class HomeScreenshotTest {
     @Test fun monthOtherDaySelectedDark() = shootMonthFromWeek("month_other_selected_dark", true, 1)
 
     /**
-     * 한 달 화면에 그 달의 한 일을 받아 둔 상태. 어제(9회): 저장소 셋에 커밋 5, PR 2, 이슈 1, 비공개 저장소 1.
+     * 한 달 화면에 그 달의 한 일을 받아 둔 상태. 어제(9회): 저장소 셋(하나는 비공개)에 커밋 5, PR 2, 이슈 1, 볼 수 없는 비공개 저장소 1.
      * activity 를 주면 그 상태로 바꿔 넣는다 (받는 중, 받지 못함)
      */
     private fun withActivity(activity: ((MonthActivity) -> ActivityState)? = null): HomeState {
@@ -359,7 +359,7 @@ class HomeScreenshotTest {
         val a = MonthActivity(
             login = "octocat",
             month = month,
-            commits = listOf(CommitDay(day, hello, 3), CommitDay(day, repo("octocat/spoon-knife"), 1), CommitDay(day, docs, 1)),
+            commits = listOf(CommitDay(day, hello, 3), CommitDay(day, repo("octocat/secret-garden").copy(isPrivate = true), 1), CommitDay(day, docs, 1)),
             pullRequests = listOf(
                 ActivityItem(day, at(15), hello, 42, "휴대폰이 깨어날 때 위젯을 새로 고친다", ItemState.MERGED, "${hello.url}/pull/42"),
                 ActivityItem(day, at(11), hello, 41, "다크 모드에서 달력 테두리 색을 맞춘다", ItemState.OPEN, "${hello.url}/pull/41"),
@@ -367,7 +367,7 @@ class HomeScreenshotTest {
             issues = listOf(ActivityItem(day, at(9), docs, 1234, "기여 안내 문서의 링크가 깨졌어요", ItemState.CLOSED, "${docs.url}/issues/1234")),
             reviews = emptyList(),
             repositories = emptyList(),
-            restricted = 2,
+            restricted = 2, notConnected = false,
             calendar = data.monthCounts(month),
             fetchedAt = System.currentTimeMillis(),
         )
@@ -398,6 +398,10 @@ class HomeScreenshotTest {
     fun monthActivityPinnedLight() = shootMonthFromWeek("month_activity_pinned_light", false, 1, withActivity()) {
         compose.onNodeWithText(compose.activity.getString(R.string.activity_private)).performScrollTo()
     }
+
+    /** 이 앱에 비공개 저장소를 연결하지 않았으면 수만 적고, 누르면 연결하는 곳으로 */
+    @Test fun monthActivityNotConnectedLight() = shootMonthFromWeek("month_activity_not_connected_light", false, 1,
+        withActivity { a -> ActivityState(a.copy(commits = a.commits.filter { !it.repo.isPrivate }, notConnected = true)) })
 
     @Test fun monthActivityLoadingLight() = shootMonthFromWeek("month_activity_loading_light", false, 1,
         withActivity { ActivityState(loading = true) })

@@ -1,7 +1,9 @@
 package com.ghwidget.app
 
+import android.content.Context
 import com.ghwidget.app.data.GitHubAuth
 import com.ghwidget.app.data.Store
+import com.ghwidget.app.data.TokenCipher
 import com.ghwidget.app.data.TokenManager
 import com.ghwidget.app.data.friendlyError
 import com.ghwidget.app.data.isNetworkError
@@ -17,10 +19,11 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import javax.crypto.KeyGenerator
 
 /**
- * 짧은 수명 토큰(8시간) + refresh token 처리.
- * 2026-08 부터 새 OAuth App 은 이 방식이 기본이라, 갱신하지 않으면 8시간 뒤 로그아웃된다.
+ * 짧은 수명 토큰(8시간) + refresh token 처리, 토큰 저장.
+ * GitHub App 의 토큰은 이 방식이라, 갱신하지 않으면 8시간 뒤 로그아웃된다.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -90,6 +93,47 @@ class TokenRefreshTest {
     }
 
     @Test
+    fun tokensAreStoredEncrypted() {
+        Store(context).signIn(GitHubAuth.TokenSet("ghu_secret", "ghr_secret", 1L, 2L))
+        val saved = context.getSharedPreferences("account", Context.MODE_PRIVATE).all
+        assertFalse(saved.values.any { "secret" in it.toString() })
+        // 앱을 다시 켜도 풀어 쓸 수 있다
+        val store = Store(context)
+        assertTrue(store.signedIn)
+        assertEquals("ghu_secret", store.accessToken)
+        assertEquals("ghr_secret", store.refreshToken)
+    }
+
+    @Test
+    fun unreadableTokenNeedsLogin() {
+        val store = Store(context)
+        store.signIn(GitHubAuth.TokenSet("ghu_a", "ghr_b", null, null))
+        // Keystore 의 키가 없어졌거나 다른 키가 됨
+        for (key in listOf(null, KeyGenerator.getInstance("AES").generateKey())) {
+            TokenCipher.key = { key }
+            assertNull(store.accessToken)
+            assertTrue(TokenManager.token(context, store) is TokenManager.Result.NeedLogin)
+        }
+    }
+
+    @Test
+    fun loginOfTheOldAppIsRemovedWithNotice() {
+        // 2.0.0 까지: 평문 토큰을 설정과 함께 저장했다
+        val settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        settings.edit().putString("accessToken", "gho_old").putString("refreshToken", "ghr_old").putString("login", "octocat")
+            .putBoolean("reminderEnabled", true).commit()
+        val store = Store(context)
+        assertFalse(store.signedIn)
+        assertNull(store.login)
+        assertEquals(context.getString(R.string.sign_in_changed), store.signOutNotice)
+        assertEquals(setOf("reminderEnabled"), settings.all.keys)
+        // 새로 로그인한 뒤에는 다시 묻지 않는다
+        store.signIn(GitHubAuth.TokenSet("ghu_new", null, null, null))
+        assertTrue(Store(context).signedIn)
+        assertNull(Store(context).signOutNotice)
+    }
+
+    @Test
     fun refreshReasonSaysExpiredWhenPastExpiry() {
         val expiry = 1_000_000_000L
         assertEquals("401 응답", TokenManager.refreshReason(force = true, expiresAt = expiry, now = expiry - 1))
@@ -113,7 +157,7 @@ class TokenRefreshTest {
     fun friendlyErrorsAreKoreanOnKoreanDevices() {
         assertEquals("인터넷에 연결할 수 없어 GitHub에 접속하지 못했어요", friendlyError(context, UnknownHostException()))
         assertEquals(
-            "OAuth App 설정에서 Device Flow가 꺼져 있어요.",
+            "GitHub App 설정에서 Device Flow가 꺼져 있어요.",
             GitHubAuth.errorMessage(context, "device_flow_disabled", null),
         )
         // 모르는 오류 코드는 GitHub 가 보낸 설명을 그대로

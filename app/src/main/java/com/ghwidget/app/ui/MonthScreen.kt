@@ -87,6 +87,7 @@ import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.data.ContributionDay
 import com.ghwidget.app.data.ItemState
 import com.ghwidget.app.data.PaletteId
+import com.ghwidget.app.data.Repo
 import com.ghwidget.app.data.activityRange
 import com.ghwidget.app.ui.charts.CELL_RADIUS
 import com.ghwidget.app.ui.charts.HeatmapLegend
@@ -568,7 +569,8 @@ private fun PinnedWeek(
  * - 고른 날: 무엇을 했는지. GitHub 프로필의 'Contribution activity' 처럼 커밋한 저장소와 커밋 수,
  *   연 PR·이슈(상태는 GitHub 와 같은 모양·색의 아이콘), 리뷰한 PR, 새로 만든 저장소
  * - 그 달 전체: 어디에 힘을 썼는지. 저장소마다 한 줄 (커밋·PR·이슈 수와 비율 막대). PR·이슈 하나하나는 날짜를 골라서 본다
- * 비공개 저장소의 기여는 앱이 볼 수 없어 수만 적는다 (목록을 받을 때의 잔디 달력 수에서 목록에 있는 것을 뺀 나머지).
+ * 비공개 저장소는 자물쇠 아이콘으로 구별한다. 앱에 연결하지 않은 저장소처럼 볼 수 없는 기여는 수만 적는다
+ * (목록을 받을 때의 잔디 달력 수에서 목록에 있는 것을 뺀 나머지).
  * 그 뒤로 달력이 바뀌었으면 받아 둔 목록 아래에 불러오는 중(받지 못했으면 그 까닭)이라고 적는다: 아직 받지 못한 기여가 있다
  *
  * 제목은 고른 날 한 줄 "12월 2일 (수) · 27회 기여했어요" (오늘이면 날짜 뒤에 '오늘').
@@ -660,7 +662,7 @@ private fun DayActivity(s: ActivitySummary, login: String, nf: NumberFormat, bar
                     ListRow(
                         rc.repo.displayName(login),
                         value = if (perRepo) pluralResource(R.plurals.activity_commit_count, rc.count, nf.format(rc.count)) else null,
-                        leading = { RowIcon(AppIcons.Repo, c.mutedForeground) },
+                        leading = { RepoIcon(rc.repo) },
                         below = if (perRepo) { { ShareBar(rc.count.toFloat() / most, barColor) } } else null,
                         alignTop = true,
                         onClick = { onOpenUrl(rc.url) },
@@ -678,7 +680,7 @@ private fun DayActivity(s: ActivitySummary, login: String, nf: NumberFormat, bar
                     if (i > 0) AppDivider()
                     ListRow(
                         item.repo.displayName(login),
-                        leading = { RowIcon(AppIcons.Repo, c.mutedForeground) },
+                        leading = { RepoIcon(item.repo) },
                         alignTop = true,
                         onClick = { onOpenUrl(item.url) },
                         onClickLabel = openLabel,
@@ -686,7 +688,7 @@ private fun DayActivity(s: ActivitySummary, login: String, nf: NumberFormat, bar
                 }
             }
         }
-        OtherContributions(s, nf)
+        OtherContributions(s, nf, onOpenUrl)
     }
 }
 
@@ -716,7 +718,7 @@ private fun MonthActivityList(s: ActivitySummary, login: String, nf: NumberForma
                         r.repo.displayName(login),
                         description = parts.joinToString(" · "),
                         value = pluralResource(R.plurals.value_contributions, r.total, nf.format(r.total)),
-                        leading = { RowIcon(AppIcons.Repo, c.mutedForeground) },
+                        leading = { RepoIcon(r.repo) },
                         below = if (repos.size > 1) { { ShareBar(r.total.toFloat() / most, barColor) } } else null,
                         alignTop = true,
                         onClick = { onOpenUrl(r.repo.url) },
@@ -725,11 +727,11 @@ private fun MonthActivityList(s: ActivitySummary, login: String, nf: NumberForma
                 }
             }
         }
-        OtherContributions(s, nf)
+        OtherContributions(s, nf, onOpenUrl)
     }
 }
 
-/** PR·이슈·리뷰한 PR 묶음: 줄마다 상태 아이콘, 제목, "저장소 #번호" */
+/** PR·이슈·리뷰한 PR 묶음: 줄마다 상태 아이콘, 제목, "저장소 #번호" (비공개 저장소면 뒤에 '비공개') */
 @Composable
 private fun ActivityItems(
     @PluralsRes title: Int,
@@ -744,9 +746,10 @@ private fun ActivityItems(
     ListGroup(pluralResource(title, items.size, nf.format(items.size))) {
         items.forEachIndexed { i, item ->
             if (i > 0) AppDivider()
+            val number = stringResource(R.string.activity_item_number, item.repo.displayName(login), item.number)
             ListRow(
                 item.title,
-                description = stringResource(R.string.activity_item_number, item.repo.displayName(login), item.number),
+                description = if (item.repo.isPrivate) "$number · ${stringResource(R.string.repo_private)}" else number,
                 leading = { StateIcon(item.state, isIssue) },
                 alignTop = true,
                 onClick = { onOpenUrl(item.url) },
@@ -756,9 +759,12 @@ private fun ActivityItems(
     }
 }
 
-/** 목록에 없는 기여 수: 대개 비공개 저장소. 자물쇠는 다른 줄의 아이콘 자리에 두어 열 수 없는 줄임이 보이게 */
+/**
+ * 목록에 없는 기여 수: 대개 볼 수 없는 비공개 저장소. 자물쇠는 다른 줄의 아이콘 자리에 두어 열 수 없는 줄임이 보이게.
+ * 이 앱에 연결한 비공개 저장소가 하나도 없으면 연결하는 곳을 연다
+ */
 @Composable
-private fun OtherContributions(s: ActivitySummary, nf: NumberFormat) {
+private fun OtherContributions(s: ActivitySummary, nf: NumberFormat, onOpenUrl: (String) -> Unit) {
     if (s.other == 0) return
     val c = AppTheme.colors
     val value = pluralResource(R.plurals.value_contributions, s.other, nf.format(s.other))
@@ -766,10 +772,12 @@ private fun OtherContributions(s: ActivitySummary, nf: NumberFormat) {
         if (s.otherIsPrivate) {
             ListRow(
                 stringResource(R.string.activity_private),
-                description = stringResource(R.string.activity_private_hint),
+                description = stringResource(if (s.notConnected) R.string.activity_private_connect else R.string.activity_private_hint),
                 value = value,
                 leading = { RowIcon(AppIcons.Lock, c.mutedForeground) },
                 alignTop = true,
+                onClick = if (s.notConnected) { { onOpenUrl(GITHUB_INSTALLATIONS_URL) } } else null,
+                onClickLabel = stringResource(R.string.open_on_github),
             )
         } else {
             // 무엇인지 알 수 없어 아이콘 없이, 제목만 다른 줄과 같은 열에
@@ -787,6 +795,14 @@ private fun RowIcon(icon: ImageVector, tint: Color, description: String? = null)
     val line = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() }
     Icon(icon, description, tint = tint, modifier = Modifier.padding(top = ((line - ROW_ICON) / 2).coerceAtLeast(0.dp)).size(ROW_ICON))
 }
+
+/** 저장소 줄의 아이콘: 비공개면 자물쇠 (GitHub 처럼) */
+@Composable
+private fun RepoIcon(repo: Repo) = RowIcon(
+    if (repo.isPrivate) AppIcons.Lock else AppIcons.Repo,
+    AppTheme.colors.mutedForeground,
+    if (repo.isPrivate) stringResource(R.string.repo_private) else null,
+)
 
 /**
  * PR·이슈의 상태를 GitHub 와 같은 모양·색으로: 열림은 초록, 병합한 PR·해결한 이슈는 보라,

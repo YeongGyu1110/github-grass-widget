@@ -32,7 +32,9 @@ object TokenManager {
      * 네트워크 오류는 IOException 으로 던진다 (토큰은 그대로 둔다).
      */
     fun token(context: Context, store: Store, rejected: String? = null): Result = synchronized(lock) {
-        val token = store.accessToken ?: return Result.NeedLogin(context.getString(R.string.error_not_signed_in))
+        if (!store.signedIn) return Result.NeedLogin(context.getString(R.string.error_not_signed_in))
+        // 저장한 토큰을 풀 수 없으면(키가 없어짐) 다시 로그인하는 수밖에 없다
+        val token = store.accessToken ?: return Result.NeedLogin(context.getString(R.string.error_session_expired))
         // 다른 작업이 그사이 이미 갱신했으면 새 토큰을 그대로 쓴다
         if (rejected != null && token != rejected) return Result.Ok(token)
         val force = rejected != null

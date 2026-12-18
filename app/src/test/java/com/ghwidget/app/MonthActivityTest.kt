@@ -6,7 +6,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.ghwidget.app.data.CommitDay
 import com.ghwidget.app.data.ContributionData
 import com.ghwidget.app.data.ContributionDay
@@ -14,8 +18,10 @@ import com.ghwidget.app.data.MonthActivity
 import com.ghwidget.app.data.Repo
 import com.ghwidget.app.data.monthCounts
 import com.ghwidget.app.ui.ActivityState
+import com.ghwidget.app.ui.GITHUB_INSTALLATIONS_URL
 import com.ghwidget.app.ui.MonthScreen
 import com.ghwidget.app.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,15 +58,19 @@ class MonthActivityTest {
         login = "octocat", month = month,
         commits = if (commits > 0) listOf(CommitDay(today, hello, commits)) else emptyList(),
         pullRequests = emptyList(), issues = emptyList(), reviews = emptyList(), repositories = emptyList(),
-        restricted = 1, calendar = data.monthCounts(month), fetchedAt = System.currentTimeMillis(),
+        restricted = 1, notConnected = false, calendar = data.monthCounts(month), fetchedAt = System.currentTimeMillis(),
     )
 
     private var state by mutableStateOf(ActivityState())
 
+    private var opened: String? = null
+
     private fun show(data: ContributionData, initial: ActivityState, selected: LocalDate? = today) {
         state = initial
         compose.setContent {
-            AppTheme(darkTheme = false) { MonthScreen(data, month, selected, {}, {}, {}, mapOf(month to state)) }
+            AppTheme(darkTheme = false) {
+                MonthScreen(data, month, selected, {}, {}, {}, mapOf(month to state), onOpenUrl = { opened = it })
+            }
         }
         compose.waitForIdle()
     }
@@ -115,5 +125,23 @@ class MonthActivityTest {
         show(data, ActivityState(fetched(data, commits = 2), loading = true))
         assertShown(R.string.activity_private, true)
         assertShown(R.string.activity_loading, false)
+    }
+
+    /** 내용을 본 비공개 저장소는 이름과 자물쇠로. 남은 수가 없으면 '비공개 저장소 N회' 줄은 없다 */
+    @Test fun visiblePrivateRepositoriesAreListedWithALock() {
+        val data = calendar(2)
+        val a = fetched(data, commits = 2).let { a -> a.copy(commits = a.commits.map { it.copy(repo = hello.copy(isPrivate = true)) }) }
+        show(data, ActivityState(a))
+        compose.onAllNodesWithText("hello-world").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.repo_private)).assertCountEquals(1)
+        assertShown(R.string.activity_private, false)
+    }
+
+    /** 연결한 비공개 저장소가 없으면 그 줄에서 바로 연결하러 갈 수 있다 */
+    @Test fun notConnectedRowOpensTheInstallationPage() {
+        val data = calendar(3)
+        show(data, ActivityState(fetched(data, commits = 2).copy(notConnected = true)))
+        compose.onNodeWithText(compose.activity.getString(R.string.activity_private_connect)).performScrollTo().performClick()
+        assertEquals(GITHUB_INSTALLATIONS_URL, opened)
     }
 }

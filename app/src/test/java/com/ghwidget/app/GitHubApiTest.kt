@@ -95,7 +95,7 @@ class GitHubApiTest {
         println("avatar bytes=${bytes.size} ${if (png) "png" else "jpeg"}")
     }
 
-    /** 실제 Client ID 로 로그인 코드를 받을 수 있는지 (OAuth App 에 Device Flow 가 켜져 있는지) */
+    /** 실제 Client ID 로 로그인 코드를 받을 수 있는지 (GitHub App 에 Device Flow 가 켜져 있는지) */
     @Test
     fun deviceFlowEnabledForClientId() {
         val code = GitHubAuth.requestDeviceCode()

@@ -79,7 +79,7 @@ object Sync {
     private fun runOnce(context: Context, reason: String, attempt: Int, willRetry: Boolean): Outcome {
         val ctx = context.applicationContext
         val store = Store(ctx)
-        if (store.accessToken == null) {
+        if (!store.signedIn) {
             WidgetUpdater.updateAll(ctx)
             return Outcome.NotSignedIn
         }

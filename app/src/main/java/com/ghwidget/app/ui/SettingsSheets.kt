@@ -97,6 +97,13 @@ fun SettingsContent(state: HomeState, actions: HomeActions) {
         )
         AppDivider()
         ListRow(
+            stringResource(R.string.private_repos),
+            description = stringResource(R.string.private_repos_desc),
+            trailingIcon = AppIcons.ExternalLink,
+            onClick = { actions.onOpenUrl(GITHUB_INSTALLATIONS_URL) },
+        )
+        AppDivider()
+        ListRow(
             stringResource(R.string.manage_access),
             trailingIcon = AppIcons.ExternalLink,
             onClick = { actions.onOpenUrl(GITHUB_APPS_URL) },

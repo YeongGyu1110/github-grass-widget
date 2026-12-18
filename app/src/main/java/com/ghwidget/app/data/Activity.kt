@@ -11,8 +11,8 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-/** GitHub 저장소: "owner/name" 과 주소 */
-data class Repo(val nameWithOwner: String, val url: String) {
+/** GitHub 저장소: "owner/name" 과 주소, 비공개인지 */
+data class Repo(val nameWithOwner: String, val url: String, val isPrivate: Boolean = false) {
     /** 내 저장소면 이름만, 남의 저장소면 "owner/name" */
     fun displayName(login: String): String =
         if (nameWithOwner.startsWith("$login/", ignoreCase = true)) nameWithOwner.substringAfter('/') else nameWithOwner
@@ -42,7 +42,8 @@ enum class ItemState { OPEN, DRAFT, MERGED, CLOSED, NOT_PLANNED, NONE }
 /**
  * 한 달 동안 GitHub 에서 한 일. GitHub 프로필의 'Contribution activity' 와 같은 내용으로,
  * 한 달 화면에서 고른 날(고르지 않았으면 그 달 전체)에 무엇을 했는지 보여준다.
- * 앱의 권한(공개 정보만 읽기)으로는 비공개 저장소의 기여는 어디에 무엇을 했는지 알 수 없고 수만 센다 (restricted)
+ * 비공개 저장소의 커밋·PR·이슈·새 저장소는 따로 조회해 넣는다 (PrivateActivityApi).
+ * 앱을 설치하지 않은 저장소처럼 그렇게도 볼 수 없는 기여는 수만 센다
  */
 data class MonthActivity(
     val login: String,
@@ -52,8 +53,10 @@ data class MonthActivity(
     val issues: List<ActivityItem>,
     val reviews: List<ActivityItem>,
     val repositories: List<ActivityItem>,
-    /** 그 달에 볼 수 없는 저장소(비공개)에서 한 기여 수 */
+    /** 그 달에 비공개 저장소에서 한 기여 수 (GitHub 가 내용 없이 수만 알려준 것. 따로 조회해 목록에 넣은 것도 들어 있다) */
     val restricted: Int,
+    /** 볼 수 있는 비공개 저장소가 하나도 없었음: GitHub 에서 이 앱에 저장소를 연결하지 않았다 */
+    val notConnected: Boolean,
     /** 받을 때 잔디 달력에 있던 그 달의 날짜별 기여 수 (1일부터). 달력이 바뀌었으면 다시 받는다 */
     val calendar: List<Int>,
     val fetchedAt: Long,
@@ -83,6 +86,7 @@ data class MonthActivity(
             commits, prs, issues, reviews, repos,
             other = (calendarCount(from, to) - listed).coerceAtLeast(0),
             otherIsPrivate = restricted > 0,
+            notConnected = notConnected,
         )
     }
 
@@ -98,10 +102,11 @@ data class MonthActivity(
         put("login", login)
         put("month", month.toString())
         put("restricted", restricted)
+        put("notConnected", notConnected)
         put("fetchedAt", fetchedAt)
         put("calendar", JSONArray(calendar))
         put("commits", JSONArray().apply {
-            commits.forEach { put(JSONArray().put(it.date.toString()).put(it.repo.nameWithOwner).put(it.repo.url).put(it.count)) }
+            commits.forEach { put(JSONArray().put(it.date.toString()).put(it.count).put(repoJson(it.repo))) }
         })
         put("pullRequests", itemsJson(pullRequests))
         put("issues", itemsJson(issues))
@@ -112,14 +117,18 @@ data class MonthActivity(
     companion object {
         /**
          * 저장 형식. 받아 오는 내용이 바뀌면 올린다: 형식이 다른 저장본은 읽지 않아 새로 받는다
-         * (지난달처럼 잔디 달력이 더는 바뀌지 않는 달도). 2: 이슈를 닫은 까닭(NOT_PLANNED)
+         * (지난달처럼 잔디 달력이 더는 바뀌지 않는 달도). 2: 이슈를 닫은 까닭(NOT_PLANNED), 3: 비공개 저장소
          */
-        private const val FORMAT = 2
+        private const val FORMAT = 3
+
+        private fun repoJson(r: Repo) = JSONArray().put(r.nameWithOwner).put(r.url).put(r.isPrivate)
+
+        private fun repoFrom(a: JSONArray) = Repo(a.getString(0), a.getString(1), a.getBoolean(2))
 
         private fun itemsJson(items: List<ActivityItem>) = JSONArray().apply {
             items.forEach {
                 put(
-                    JSONArray().put(it.date.toString()).put(it.time).put(it.repo.nameWithOwner).put(it.repo.url)
+                    JSONArray().put(it.date.toString()).put(it.time).put(repoJson(it.repo))
                         .put(it.number).put(it.title).put(it.state.name).put(it.url),
                 )
             }
@@ -130,11 +139,11 @@ data class MonthActivity(
             ActivityItem(
                 date = LocalDate.parse(a.getString(0)),
                 time = a.getLong(1),
-                repo = Repo(a.getString(2), a.getString(3)),
-                number = a.getInt(4),
-                title = a.getString(5),
-                state = runCatching { ItemState.valueOf(a.getString(6)) }.getOrDefault(ItemState.NONE),
-                url = a.getString(7),
+                repo = repoFrom(a.getJSONArray(2)),
+                number = a.getInt(3),
+                title = a.getString(4),
+                state = runCatching { ItemState.valueOf(a.getString(5)) }.getOrDefault(ItemState.NONE),
+                url = a.getString(6),
             )
         }
 
@@ -144,7 +153,7 @@ data class MonthActivity(
             val commits = o.getJSONArray("commits").let { arr ->
                 (0 until arr.length()).map {
                     val a = arr.getJSONArray(it)
-                    CommitDay(LocalDate.parse(a.getString(0)), Repo(a.getString(1), a.getString(2)), a.getInt(3))
+                    CommitDay(LocalDate.parse(a.getString(0)), repoFrom(a.getJSONArray(2)), a.getInt(1))
                 }
             }
             val calendar = o.getJSONArray("calendar").let { arr -> (0 until arr.length()).map(arr::getInt) }
@@ -157,6 +166,7 @@ data class MonthActivity(
                 reviews = itemsFrom(o.getJSONArray("reviews")),
                 repositories = itemsFrom(o.getJSONArray("repositories")),
                 restricted = o.getInt("restricted"),
+                notConnected = o.getBoolean("notConnected"),
                 calendar = calendar,
                 fetchedAt = o.getLong("fetchedAt"),
             )
@@ -176,8 +186,10 @@ data class ActivitySummary(
     val repositories: List<ActivityItem>,
     /** 목록을 받을 때 잔디 달력에는 있었지만 목록에는 없는 기여 수 */
     val other: Int,
-    /** 그 달에 GitHub 가 숨긴 비공개 저장소의 기여가 있었음: other 는 대개 그것 */
+    /** 그 달에 비공개 저장소의 기여가 있었음: other 는 대개 그중 볼 수 없는 것 (연결하지 않은 저장소, 리뷰 등) */
     val otherIsPrivate: Boolean,
+    /** 이 앱에 연결한 비공개 저장소가 없음 */
+    val notConnected: Boolean,
 ) {
     val isEmpty: Boolean
         get() = commits.isEmpty() && pullRequests.isEmpty() && issues.isEmpty() && reviews.isEmpty() &&
@@ -240,31 +252,32 @@ object ActivityApi {
     private val QUERY = """
         query(${'$'}from: DateTime!, ${'$'}to: DateTime!) {
           viewer {
+            id
             login
             contributionsCollection(from: ${'$'}from, to: ${'$'}to) {
               restrictedContributionsCount
               commitContributionsByRepository(maxRepositories: 100) {
-                repository { nameWithOwner url }
+                repository { nameWithOwner url isPrivate }
                 contributions(first: 31) { nodes { occurredAt commitCount } }
               }
               pullRequestContributions(first: 100) {
-                nodes { occurredAt pullRequest { number title state isDraft url repository { nameWithOwner url } } }
+                nodes { occurredAt pullRequest { number title state isDraft url repository { nameWithOwner url isPrivate } } }
               }
               issueContributions(first: 100) {
-                nodes { occurredAt issue { number title state stateReason url repository { nameWithOwner url } } }
+                nodes { occurredAt issue { number title state stateReason url repository { nameWithOwner url isPrivate } } }
               }
               pullRequestReviewContributions(first: 100) {
-                nodes { occurredAt pullRequest { number title state isDraft url repository { nameWithOwner url } } }
+                nodes { occurredAt pullRequest { number title state isDraft url repository { nameWithOwner url isPrivate } } }
               }
               repositoryContributions(first: 100) {
-                nodes { occurredAt repository { nameWithOwner url } }
+                nodes { occurredAt repository { nameWithOwner url isPrivate } }
               }
             }
           }
         }
     """
 
-    private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")
+    internal val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")
 
     /** 이슈를 해결하지 않고 닫은 까닭 */
     private val NOT_PLANNED_REASONS = setOf("NOT_PLANNED", "DUPLICATE")
@@ -285,9 +298,10 @@ object ActivityApi {
      */
     fun fetch(context: Context, store: Store, month: YearMonth, calendar: List<Int>): MonthActivity {
         val zone = ZoneId.systemDefault()
-        val body = requestBody(month, zone)
         fun fetchWith(t: TokenManager.Result): MonthActivity = when (t) {
-            is TokenManager.Result.Ok -> parse(GitHubClient.graphql(t.token, body), month, zone, calendar, System.currentTimeMillis())
+            is TokenManager.Result.Ok -> load({ GitHubClient.graphql(t.token, it) }, month, zone, calendar, System.currentTimeMillis()) {
+                DiagLog.log(context, "$month 비공개 저장소 조회 실패: ${it.kind}")
+            }
             is TokenManager.Result.NeedLogin ->
                 throw GitHubClient.FetchException(t.reason, GitHubClient.FetchException.Kind.UNAUTHORIZED, unauthorized = true)
         }
@@ -301,26 +315,54 @@ object ActivityApi {
     }
 
     /**
+     * GitHub 가 모아 준 기여를 받고, 그중 비공개 저장소의 기여(수만 온다)는 저장소를 직접 조회해 채운다.
+     * 조회를 GitHub 가 거절하면(onPrivateFailed) 공개 기여만이라도 보여준다: 비공개는 예전처럼 수로 남는다.
+     * 인터넷·서버 오류는 던진다: 다시 받으면 되는 것을 '볼 수 없는 기여'로 적지 않게
+     */
+    internal fun load(
+        send: (String) -> String,
+        month: YearMonth,
+        zone: ZoneId,
+        calendar: List<Int>,
+        now: Long,
+        onPrivateFailed: (GitHubClient.FetchException) -> Unit = {},
+    ): MonthActivity {
+        val viewer = GitHubClient.viewer(JSONObject(send(requestBody(month, zone))), has = "contributionsCollection")
+        val activity = parse(viewer, month, zone, calendar, now)
+        if (activity.restricted == 0) return activity
+        val found = try {
+            PrivateActivityApi.fetch(send, viewer.getString("id"), activity.login, month, zone)
+        } catch (e: GitHubClient.FetchException) {
+            if (e.kind != GitHubClient.FetchException.Kind.GRAPHQL && e.kind != GitHubClient.FetchException.Kind.NO_VIEWER) throw e
+            onPrivateFailed(e)
+            return activity
+        }
+        return activity.with(found)
+    }
+
+    /** 따로 조회한 비공개 저장소의 기여를 더한다. GitHub 가 이미 알려준 저장소·항목이면 두 번 넣지 않는다 */
+    private fun MonthActivity.with(p: PrivateActivity): MonthActivity {
+        val known = commits.mapTo(HashSet()) { it.repo.nameWithOwner }
+        fun List<ActivityItem>.plusNew(more: List<ActivityItem>): List<ActivityItem> {
+            val urls = mapTo(HashSet()) { it.url }
+            return this + more.filter { it.url !in urls }
+        }
+        return copy(
+            commits = commits + p.commits.filter { it.repo.nameWithOwner !in known },
+            pullRequests = pullRequests.plusNew(p.pullRequests),
+            issues = issues.plusNew(p.issues),
+            repositories = repositories.plusNew(p.repositories),
+            notConnected = !p.anyVisible,
+        )
+    }
+
+    /**
      * 커밋은 GitHub 가 날짜로만 묶어 미국 태평양 시각 자정(07:00Z/08:00Z)으로 주므로 UTC 날짜가 그 날이다.
      * PR·이슈·리뷰·새 저장소는 실제 시각이라 휴대폰 시간대로 날짜를 정한다 (잔디 달력과 같은 날로 묶인다).
      * 비공개 저장소처럼 볼 수 없는 기록은 내용이 비어 오므로 건너뛴다 (그만큼은 '그 밖의 기여'로 센다)
      */
-    internal fun parse(json: String, month: YearMonth, zone: ZoneId, calendar: List<Int>, now: Long): MonthActivity {
-        val res = JSONObject(json)
-        res.optJSONArray("errors")?.let { errs ->
-            throw GitHubClient.FetchException(
-                errs.optJSONObject(0)?.optString("message") ?: "GraphQL 오류", GitHubClient.FetchException.Kind.GRAPHQL,
-            )
-        }
-        val viewer = res.optJSONObject("data")?.optJSONObject("viewer")
-            ?: throw GitHubClient.FetchException("GitHub 계정 정보를 받지 못했습니다", GitHubClient.FetchException.Kind.NO_VIEWER)
+    private fun parse(viewer: JSONObject, month: YearMonth, zone: ZoneId, calendar: List<Int>, now: Long): MonthActivity {
         val cc = viewer.getJSONObject("contributionsCollection")
-
-        fun instant(s: String): Instant = OffsetDateTime.parse(s).toInstant()
-        fun repo(o: JSONObject?): Repo? = o?.let { r ->
-            val name = r.optString("nameWithOwner").takeIf { it.isNotEmpty() } ?: return null
-            Repo(name, r.optString("url").takeIf { it.startsWith("https://") } ?: "https://github.com/$name")
-        }
         fun nodes(key: String): List<JSONObject> {
             val arr = cc.optJSONObject(key)?.optJSONArray("nodes") ?: return emptyList()
             return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
@@ -342,28 +384,11 @@ object ActivityApi {
         }
 
         /** PR·이슈 한 건 (리뷰는 리뷰한 PR) */
-        fun item(node: JSONObject, key: String): ActivityItem? {
-            val o = node.optJSONObject(key) ?: return null
-            val r = repo(o.optJSONObject("repository")) ?: return null
-            val at = instant(node.getString("occurredAt"))
-            val state = when (o.optString("state")) {
-                "MERGED" -> ItemState.MERGED
-                // stateReason 은 이슈에만 있다 (PR 은 빈 값이라 CLOSED)
-                "CLOSED" -> if (o.optString("stateReason") in NOT_PLANNED_REASONS) ItemState.NOT_PLANNED else ItemState.CLOSED
-                "OPEN" -> if (o.optBoolean("isDraft")) ItemState.DRAFT else ItemState.OPEN
-                else -> ItemState.NONE
-            }
-            return ActivityItem(
-                date = at.atZone(zone).toLocalDate(), time = at.toEpochMilli(), repo = r,
-                number = o.optInt("number"), title = o.optString("title"), state = state,
-                url = o.optString("url").takeIf { it.startsWith("https://") } ?: r.url,
-            )
-        }
+        fun item(node: JSONObject, key: String): ActivityItem? =
+            node.optJSONObject(key)?.let { item(it, instant(node.getString("occurredAt")), zone) }
 
         val repositories = nodes("repositoryContributions").mapNotNull { node ->
-            val r = repo(node.optJSONObject("repository")) ?: return@mapNotNull null
-            val at = instant(node.getString("occurredAt"))
-            ActivityItem(at.atZone(zone).toLocalDate(), at.toEpochMilli(), r, 0, r.nameWithOwner, ItemState.NONE, r.url)
+            repo(node.optJSONObject("repository"))?.let { created(it, instant(node.getString("occurredAt")), zone) }
         }
 
         return MonthActivity(
@@ -375,8 +400,38 @@ object ActivityApi {
             reviews = nodes("pullRequestReviewContributions").mapNotNull { item(it, "pullRequest") },
             repositories = repositories,
             restricted = cc.optInt("restrictedContributionsCount"),
+            notConnected = false,
             calendar = calendar,
             fetchedAt = now,
         )
     }
+
+    internal fun instant(s: String): Instant = OffsetDateTime.parse(s).toInstant()
+
+    internal fun repo(o: JSONObject?): Repo? {
+        val name = o?.optString("nameWithOwner")?.takeIf { it.isNotEmpty() } ?: return null
+        val url = o.optString("url").takeIf { it.startsWith("https://") } ?: "https://github.com/$name"
+        return Repo(name, url, o.optBoolean("isPrivate"))
+    }
+
+    /** PR·이슈 하나 (at: 한 시각). 저장소를 볼 수 없으면 null */
+    internal fun item(o: JSONObject, at: Instant, zone: ZoneId): ActivityItem? {
+        val r = repo(o.optJSONObject("repository")) ?: return null
+        val state = when (o.optString("state")) {
+            "MERGED" -> ItemState.MERGED
+            // stateReason 은 이슈에만 있다 (PR 은 빈 값이라 CLOSED)
+            "CLOSED" -> if (o.optString("stateReason") in NOT_PLANNED_REASONS) ItemState.NOT_PLANNED else ItemState.CLOSED
+            "OPEN" -> if (o.optBoolean("isDraft")) ItemState.DRAFT else ItemState.OPEN
+            else -> ItemState.NONE
+        }
+        return ActivityItem(
+            date = at.atZone(zone).toLocalDate(), time = at.toEpochMilli(), repo = r,
+            number = o.optInt("number"), title = o.optString("title"), state = state,
+            url = o.optString("url").takeIf { it.startsWith("https://") } ?: r.url,
+        )
+    }
+
+    /** 새로 만든 저장소 */
+    internal fun created(r: Repo, at: Instant, zone: ZoneId) =
+        ActivityItem(at.atZone(zone).toLocalDate(), at.toEpochMilli(), r, 0, r.nameWithOwner, ItemState.NONE, r.url)
 }

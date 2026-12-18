@@ -65,7 +65,7 @@ class MonthCutLineTest {
             login = "octocat", month = m,
             commits = (1..repos).map { CommitDay(m.atDay(1), Repo("octocat/repo-$it", "https://github.com/octocat/repo-$it"), 1) },
             pullRequests = emptyList(), issues = emptyList(), reviews = emptyList(), repositories = emptyList(),
-            restricted = 0, calendar = data.monthCounts(m), fetchedAt = System.currentTimeMillis(),
+            restricted = 0, notConnected = false, calendar = data.monthCounts(m), fetchedAt = System.currentTimeMillis(),
         ),
     )
 

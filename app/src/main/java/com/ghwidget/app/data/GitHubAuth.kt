@@ -7,15 +7,17 @@ import java.io.IOException
 import java.net.URLEncoder
 
 /**
- * GitHub OAuth Device Flow 로그인.
+ * GitHub App 의 Device Flow 로그인.
  * 1) requestDeviceCode() 로 받은 userCode 를 사용자가 verificationUri 에서 입력·승인하고
  * 2) 그동안 앱은 interval 초마다 poll() 해서 액세스 토큰을 받는다.
  * Device Flow 는 Client Secret 이 필요 없어서 앱에 비밀값을 넣지 않아도 된다.
  *
- * scope 는 비워 둔다: 공개 정보 읽기 전용 토큰이며 본인 잔디를 읽는 데 충분하다.
+ * 권한은 GitHub App 에 정해 둔 것(저장소의 내용·이슈·PR 읽기 전용)이고 scope 는 없다.
+ * 비공개 저장소는 사용자가 이 앱을 설치하며 고른 것만 볼 수 있다. OAuth App 으로는 읽기만 하는 권한이 없어
+ * (repo scope 는 쓰기까지) GitHub App 을 쓴다.
  */
 object GitHubAuth {
-    const val CLIENT_ID = "Ov23likBdroWbICgn3YU"
+    const val CLIENT_ID = "Iv23liloCkEa3oNqZe4j"
 
     data class DeviceCode(
         val deviceCode: String,
@@ -43,8 +45,8 @@ object GitHubAuth {
 
     /**
      * 로그인으로 받은 토큰 묶음.
-     * 2026-08 부터 새 OAuth App 은 기본으로 "짧은 수명 토큰"을 써서 access token 이 8시간 뒤 만료되고,
-     * refresh token(6개월)으로 새 묶음을 받아야 한다. 오래된 방식이면 refreshToken·만료 시각이 null.
+     * access token 은 8시간 뒤 만료되고, refresh token(6개월)으로 새 묶음을 받아야 한다.
+     * GitHub App 설정에서 만료를 꺼 두면 refreshToken·만료 시각이 null.
      */
     data class TokenSet(
         val accessToken: String,
@@ -85,7 +87,7 @@ object GitHubAuth {
         o.optString("error") to o.optString("error_description").ifEmpty { null }
 
     fun requestDeviceCode(): DeviceCode {
-        val res = postForm("https://github.com/login/device/code", "client_id" to CLIENT_ID, "scope" to "")
+        val res = postForm("https://github.com/login/device/code", "client_id" to CLIENT_ID)
         val o = JSONObject(res)
         if (o.has("error")) failure(o).let { (error, description) -> throw AuthException(error, description) }
         return DeviceCode(

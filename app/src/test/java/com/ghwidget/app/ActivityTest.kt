@@ -32,7 +32,7 @@ class ActivityTest {
 
     /** 실제 응답 모양: 커밋은 날짜별로 미국 태평양 자정(겨울 08:00Z), PR·이슈는 실제 시각 */
     private val response = """
-        {"data":{"viewer":{"login":"octocat","contributionsCollection":{
+        {"data":{"viewer":{"id":"U_1","login":"octocat","contributionsCollection":{
           "restrictedContributionsCount":1,
           "commitContributionsByRepository":[
             {"repository":{"nameWithOwner":"octocat/hello-world","url":"https://github.com/octocat/hello-world"},
@@ -61,7 +61,13 @@ class ActivityTest {
     """
 
     private fun parse(zone: ZoneId = seoul, calendar: List<Int> = List(31) { 0 }) =
-        ActivityApi.parse(response, month, zone, calendar, now = 1L)
+        ActivityApi.load(onlyFirst(response), month, zone, calendar, now = 1L)
+
+    /** 첫 요청에만 답하고 비공개 저장소 조회는 거절한다 (비공개 저장소는 PrivateActivityTest) */
+    private fun onlyFirst(json: String): (String) -> String {
+        var asked = 0
+        return { if (asked++ == 0) json else """{"errors":[{"message":"Not here"}]}""" }
+    }
 
     /** 날짜별 기여 수가 counts 이고 나머지 날은 0 인 12월 달력 */
     private fun calendarOf(vararg counts: Pair<Int, Int>) = List(31) { i -> counts.toMap()[i + 1] ?: 0 }
@@ -115,7 +121,7 @@ class ActivityTest {
     @Test
     fun graphqlErrorsAreReported() {
         try {
-            ActivityApi.parse("""{"errors":[{"message":"Something went wrong"}]}""", month, seoul, emptyList(), 0L)
+            ActivityApi.load({ """{"errors":[{"message":"Something went wrong"}]}""" }, month, seoul, emptyList(), 0L)
             fail()
         } catch (e: GitHubClient.FetchException) {
             assertEquals("Something went wrong", e.message)

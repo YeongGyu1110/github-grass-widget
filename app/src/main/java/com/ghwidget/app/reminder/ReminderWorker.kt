@@ -19,7 +19,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val ctx = applicationContext
         val store = Store(ctx)
         val settings = store.settings()
-        if (!settings.reminderEnabled || store.accessToken == null) {
+        if (!settings.reminderEnabled || !store.signedIn) {
             Reminders.cancel(ctx)
             return@withContext Result.success()
         }
@@ -33,7 +33,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             // 방금 커밋했을 수도 있으니 먼저 최신 데이터를 받는다. 실패하면 저장된 데이터로 판단
             Sync.run(ctx, "잔디 알림 확인")
             val data = store.cachedData()
-            if (store.accessToken == null) {
+            if (!store.signedIn) {
                 // 동기화 중 로그아웃됨 (Sync 가 알람도 취소함)
                 return@withContext Result.success()
             }

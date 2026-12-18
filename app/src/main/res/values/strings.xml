@@ -34,7 +34,8 @@
     <string name="sign_in_again_title">Sign in again</string>
     <string name="preparing">Preparing…</string>
     <string name="continue_with_github">Continue with GitHub</string>
-    <string name="opens_browser">GitHub opens in your browser. The app only asks to read public information.</string>
+    <string name="opens_browser">GitHub opens in your browser. The app only asks for read access, and sees only the private repositories you pick.</string>
+    <string name="sign_in_changed">Sign-in has changed so the app can also show what you did in private repositories.</string>
     <string name="sign_in_failed">Couldn\'t sign in</string>
     <string name="enter_code">Enter this code on GitHub</string>
     <string name="copy_code_open">Copy code and open GitHub</string>
@@ -127,9 +128,11 @@
     <string name="activity_state_merged">Merged</string>
     <string name="activity_state_closed">Closed</string>
     <string name="activity_state_not_planned">Closed as not planned</string>
-    <!-- The app reads public data only, so contributions to private repositories are just counted -->
+    <string name="repo_private">Private</string>
+    <!-- Contributions the app can't see into, such as private repositories that aren't connected, are just counted -->
     <string name="activity_private">Private repositories</string>
     <string name="activity_private_hint">Where and what isn\'t visible</string>
+    <string name="activity_private_connect">Connect repositories on GitHub to see what you did</string>
     <string name="activity_other">Other contributions</string>
 
     <!-- 연속 기록: 큰 숫자 옆 ("47 days in a row") -->
@@ -188,6 +191,8 @@
     <string name="settings_title">Settings</string>
     <string name="version_footer">Version %1$s</string>
     <string name="account_title">Account</string>
+    <string name="private_repos">Connect private repositories</string>
+    <string name="private_repos_desc">Pick on GitHub which ones the app can see</string>
     <string name="manage_access">Manage access on GitHub</string>
     <string name="sign_out">Sign out</string>
     <string name="sign_out_confirm_title">Sign out?</string>
@@ -267,11 +272,12 @@
     <string name="error_code_expired">The sign-in code expired. Please sign in again.</string>
     <string name="error_access_denied">Sign-in was denied on GitHub.</string>
     <string name="error_bad_refresh_token">Your sign-in has expired. Please sign in again.</string>
-    <string name="error_device_flow_disabled">Device flow is disabled in the OAuth app settings.</string>
-    <string name="error_incorrect_client">The OAuth app\'s client ID is incorrect.</string>
+    <string name="error_device_flow_disabled">Device flow is disabled in the GitHub App settings.</string>
+    <string name="error_incorrect_client">The GitHub App\'s client ID is incorrect.</string>
     <string name="error_unknown">Unknown error</string>
     <string name="error_auth_server">GitHub sign-in server error (HTTP %1$d)</string>
     <string name="error_not_signed_in">You\'re not signed in</string>
+    <string name="error_token_not_saved">Couldn\'t store your sign-in securely on this device. Try again.</string>
     <string name="error_token_rejected">GitHub rejected the access token (HTTP 401)</string>
     <string name="error_refreshed_token_rejected">The refreshed token was also rejected (HTTP 401)</string>
     <string name="error_no_internet">Couldn\'t reach GitHub. Check your internet connection.</string>

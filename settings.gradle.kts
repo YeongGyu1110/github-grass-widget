@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "github-grass-widget"
+rootProject.name = "commit-squares"
 include(":app")

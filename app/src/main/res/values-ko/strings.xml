@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 한국어 문구. 기본(영어)은 values/strings.xml. 화면 문구는 해요체로 통일 -->
 <resources>
-    <string name="app_name">GitHub 잔디</string>
-    <string name="widget_label">GitHub 잔디</string>
+    <string name="app_name">커밋 한 칸</string>
+    <string name="widget_label">커밋 한 칸</string>
     <string name="widget_description">GitHub 기여 그래프를 홈 화면에 보여줘요</string>
 
     <!-- 공통 -->
@@ -223,7 +223,7 @@
 
     <!-- 동기화 -->
     <string name="sync_channel">동기화</string>
-    <string name="sync_notification_title">GitHub 잔디 동기화 중</string>
+    <string name="sync_notification_title">GitHub 기여 기록 동기화 중</string>
 
     <!-- 홈 화면 위젯 -->
     <string name="widget_sign_in_again">다시 로그인해야 해요. 앱을 열어 주세요.</string>

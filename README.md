@@ -10,10 +10,11 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.2-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
 
-<img src="docs/images/home-widget.png" width="200" alt="홈 화면에 놓인 잔디 위젯">&nbsp;
-<img src="docs/images/dashboard.png" width="200" alt="연속 기여일과 1년 달력을 보여 주는 잔디 화면">&nbsp;
-<img src="docs/images/month.png" width="200" alt="고른 날 한 일을 보여 주는 한 달 화면">&nbsp;
-<img src="docs/images/widget-settings.png" width="200" alt="테마·색·배경 불투명도를 고르는 위젯 설정 화면">
+<p><img src="docs/images/widgets.png" width="720" alt="초록·파랑·보라 색과 라이트·다크 테마로 그린 위젯 네 개"></p>
+
+<img src="docs/images/dashboard.png" width="230" alt="연속 기여일과 1년 달력을 보여 주는 잔디 화면">&nbsp;
+<img src="docs/images/month.png" width="230" alt="고른 날 한 일을 보여 주는 한 달 화면">&nbsp;
+<img src="docs/images/widget-settings.png" width="230" alt="테마·색·배경 불투명도를 고르는 위젯 설정 화면">
 
 </div>
 
@@ -25,10 +26,6 @@
 - 위젯마다 모양을 따로 정해요: 테마(시스템·라이트·다크), 색(초록·파랑·보라·주황), 배경 불투명도, 요약 줄과 월 이름 표시.
 - 휴대폰을 다크 모드로 바꾸면 위젯도 바로 어두운 색으로 바뀌어요.
 - 위젯을 누르면 앱이 열리면서 기여 기록을 새로 받아 와요.
-
-<p align="center">
-  <img src="docs/images/widgets.png" width="720" alt="초록·파랑·보라 색과 라이트·다크 테마로 그린 위젯 네 개">
-</p>
 
 ### 잔디 화면
 

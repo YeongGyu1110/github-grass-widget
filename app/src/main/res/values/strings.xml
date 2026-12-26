@@ -6,8 +6,8 @@
   진단 기록에 남는 내용(DiagLog.log)은 개발용 기록이라 번역하지 않는다.
 -->
 <resources>
-    <string name="app_name">GitHub Contributions</string>
-    <string name="widget_label">GitHub Contributions</string>
+    <string name="app_name">Commit Squares</string>
+    <string name="widget_label">Commit Squares</string>
     <string name="widget_description">Shows your GitHub contribution graph on the home screen</string>
 
     <!-- 공통 -->
